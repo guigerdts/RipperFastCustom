@@ -33,7 +33,14 @@ export function SettingsScreen(context: AppContext): HTMLElement {
   const aboutCard = Card(i18n.t('settings.runtime'), [
     StatusRow(i18n.t('settings.pluginId'), APP_MANIFEST_ID),
     StatusRow(i18n.t('settings.version'), APP_VERSION),
-    StatusRow(i18n.t('settings.storage'), i18n.t('settings.storageValue')),
+    StatusRow(
+      i18n.t('settings.storage'),
+      i18n.t(
+        context.profiles.getState().storage === 'plugin-data'
+          ? 'halftone.storage.pluginData'
+          : 'halftone.storage.session',
+      ),
+    ),
   ]);
 
   return el('div', { className: 'rfc-stack' }, [
