@@ -38,3 +38,30 @@ export function EmptyState(
     ...children,
   ]);
 }
+
+export type ButtonVariant = 'default' | 'primary' | 'danger' | 'ghost';
+
+export interface ButtonOptions {
+  readonly variant?: ButtonVariant;
+  readonly disabled?: boolean;
+  readonly title?: string;
+  readonly id?: string;
+}
+
+/** Toolbar/form button; disabled state is explicit, never implied by styling. */
+export function Button(
+  label: string,
+  onClick: () => void,
+  options: ButtonOptions = {},
+): HTMLButtonElement {
+  const button = el('button', {
+    className: `rfc-button rfc-button--${options.variant ?? 'default'}`,
+    text: label,
+    attrs: { type: 'button' },
+    onClick,
+  });
+  if (options.title !== undefined) button.setAttribute('title', options.title);
+  if (options.id !== undefined) button.id = options.id;
+  if (options.disabled === true) button.disabled = true;
+  return button;
+}

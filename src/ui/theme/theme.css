@@ -380,6 +380,198 @@ body {
   outline-offset: -1px;
 }
 
+/* ---------- Buttons ---------- */
+
+.rfc-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--rfc-space-1);
+  padding: var(--rfc-space-1) var(--rfc-space-3);
+  border: 1px solid var(--rfc-border-strong);
+  border-radius: var(--rfc-radius-sm);
+  background: var(--rfc-bg-hover);
+  color: var(--rfc-text);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.rfc-button:hover:not(:disabled) {
+  border-color: var(--rfc-accent);
+  color: var(--rfc-accent-hover);
+}
+
+.rfc-button:focus-visible {
+  outline: 2px solid var(--rfc-accent);
+  outline-offset: 1px;
+}
+
+.rfc-button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.rfc-button--primary {
+  background: var(--rfc-accent);
+  border-color: var(--rfc-accent);
+  color: var(--rfc-on-accent);
+}
+
+.rfc-button--primary:hover:not(:disabled) {
+  background: var(--rfc-accent-hover);
+  color: var(--rfc-on-accent);
+}
+
+.rfc-button--danger {
+  border-color: var(--rfc-danger);
+  color: var(--rfc-danger);
+  background: transparent;
+}
+
+.rfc-button--danger:hover:not(:disabled) {
+  background: var(--rfc-danger-soft);
+  color: var(--rfc-danger);
+}
+
+.rfc-button--ghost {
+  background: transparent;
+  border-color: transparent;
+  color: var(--rfc-text-muted);
+}
+
+/* ---------- Form controls ---------- */
+
+.rfc-input {
+  width: 100%;
+  padding: var(--rfc-space-2);
+  border: 1px solid var(--rfc-border-strong);
+  border-radius: var(--rfc-radius-sm);
+  background: var(--rfc-bg-sunken);
+  color: var(--rfc-text);
+  font: inherit;
+}
+
+.rfc-input:focus-visible {
+  outline: 2px solid var(--rfc-accent);
+  outline-offset: -1px;
+}
+
+.rfc-input--mono {
+  font-family: var(--rfc-font-mono);
+  font-size: 11px;
+}
+
+.rfc-input--invalid {
+  border-color: var(--rfc-danger);
+  outline-color: var(--rfc-danger);
+}
+
+.rfc-field__hint {
+  margin: 0;
+  color: var(--rfc-text-faint);
+  font-size: 10px;
+  line-height: 1.4;
+}
+
+.rfc-field--inline {
+  flex-direction: row;
+  align-items: center;
+  gap: var(--rfc-space-2);
+}
+
+.rfc-checkbox {
+  width: 14px;
+  height: 14px;
+  accent-color: var(--rfc-accent);
+}
+
+/* ---------- Card head ---------- */
+
+.rfc-card__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--rfc-space-2);
+  margin-bottom: var(--rfc-space-2);
+}
+
+.rfc-card__head .rfc-card__title {
+  margin-bottom: 0;
+}
+
+.rfc-card__subtitle {
+  margin: var(--rfc-space-3) 0 var(--rfc-space-2);
+  color: var(--rfc-text-muted);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+/* ---------- Tabs ---------- */
+
+.rfc-tabs {
+  display: flex;
+  gap: var(--rfc-space-1);
+  border-bottom: 1px solid var(--rfc-border);
+}
+
+.rfc-tab {
+  padding: var(--rfc-space-2) var(--rfc-space-3);
+  border: none;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--rfc-text-muted);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.rfc-tab:hover {
+  color: var(--rfc-text);
+}
+
+.rfc-tab--active {
+  color: var(--rfc-accent-hover);
+  border-bottom-color: var(--rfc-accent);
+}
+
+.rfc-tab:focus-visible {
+  outline: 2px solid var(--rfc-accent);
+  outline-offset: -2px;
+}
+
+/* ---------- Notice ---------- */
+
+.rfc-notice {
+  margin: 0;
+  padding: var(--rfc-space-2);
+  border-radius: var(--rfc-radius-sm);
+  font-size: 11px;
+}
+
+.rfc-notice--ok {
+  background: var(--rfc-ok-soft);
+  color: var(--rfc-ok);
+}
+
+.rfc-notice--warn {
+  background: var(--rfc-warn-soft);
+  color: var(--rfc-warn);
+}
+
+.rfc-notice--danger {
+  background: var(--rfc-danger-soft);
+  color: var(--rfc-danger);
+}
+
+.rfc-notice--accent {
+  background: var(--rfc-accent-soft);
+  color: var(--rfc-accent-hover);
+}
+
 /* ---------- Narrow panel ---------- */
 
 @media (max-width: 560px) {
