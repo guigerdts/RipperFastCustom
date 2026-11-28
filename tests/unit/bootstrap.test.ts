@@ -112,15 +112,17 @@ describe('panel mounting', () => {
     expect(root.querySelectorAll('.rfc-nav__item')).toHaveLength(8);
   });
 
-  it('shows an explicit pending screen for unimplemented modules', () => {
+  it('renders the Halftone Studio profile screen for its module', () => {
     const { root } = mount();
     const button = root.querySelector<HTMLButtonElement>('[data-screen="halftone-studio"]');
     expect(button).not.toBeNull();
     button?.click();
 
     expect(root.textContent).toContain('Halftone Studio');
-    expect(root.textContent).toContain('Módulo pendiente');
-    expect(root.textContent).toContain('aún no está implementado');
+    expect(root.textContent).toContain('Perfiles de producción');
+    expect(root.textContent).toContain('Diagnósticos');
+    expect(root.textContent).toContain('Sin previsualización disponible');
+    expect(root.querySelector('.rfc-tabs')).not.toBeNull();
   });
 
   it('shows the offline state when the host is missing', () => {

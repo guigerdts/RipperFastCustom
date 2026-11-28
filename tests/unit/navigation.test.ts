@@ -47,11 +47,24 @@ describe('module registry', () => {
     expect(new Set(registered).size).toBe(registered.length);
   });
 
-  it('keeps every module explicitly pending in v0.1.0', () => {
-    for (const module of MODULES) {
-      expect(module.status, module.id).toBe('pending');
+  it('keeps the unimplemented modules explicitly pending', () => {
+    const pending = MODULES.filter((module) => module.status === 'pending');
+    expect(pending.map((module) => module.id).sort()).toEqual([
+      'calibration',
+      'dtf-studio',
+      'preflight',
+      'production',
+      'screen-printing',
+    ]);
+    for (const module of pending) {
       expect(isModuleImplemented(module.id)).toBe(false);
     }
+  });
+
+  it('marks the Halftone Studio as implemented once its screen exists', () => {
+    const module = getModule('halftone-studio');
+    expect(module?.status).toBe('available');
+    expect(isModuleImplemented('halftone-studio')).toBe(true);
   });
 
   it('resolves known ids and returns undefined for unknown ones', () => {

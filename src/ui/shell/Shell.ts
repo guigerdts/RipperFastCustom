@@ -3,8 +3,10 @@ import { LOCALE_LABELS } from '../../i18n';
 import { Badge } from '../components';
 import { clear, el } from '../dom';
 import { DashboardScreen } from '../screens/dashboard/DashboardScreen';
+import { HalftoneStudioScreen } from '../screens/halftone-studio/HalftoneStudioScreen';
 import { PendingScreen } from '../screens/pending/PendingScreen';
 import { SettingsScreen } from '../screens/settings/SettingsScreen';
+import { disposeScreen } from '../lifecycle';
 import { NAV_ITEMS, type ScreenId } from './navigation';
 
 export interface ShellHandle {
@@ -16,6 +18,7 @@ export interface ShellHandle {
 function renderScreen(id: ScreenId, context: AppContext): HTMLElement {
   if (id === 'dashboard') return DashboardScreen(context);
   if (id === 'settings') return SettingsScreen(context);
+  if (id === 'halftone-studio') return HalftoneStudioScreen(context);
   return PendingScreen(context, id);
 }
 
@@ -27,6 +30,8 @@ export function mountShell(root: HTMLElement, context: AppContext): ShellHandle 
   let activeScreen: ScreenId = 'dashboard';
 
   const render = (): void => {
+    const previous = root.querySelector<HTMLElement>('.rfc-main > *');
+    if (previous !== null) disposeScreen(previous);
     clear(root);
 
     const nav = el(

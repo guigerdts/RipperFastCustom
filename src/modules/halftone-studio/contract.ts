@@ -6,6 +6,6 @@ import type { ModuleContract } from '../types';
  */
 export const halftoneStudioModule: ModuleContract = {
   id: 'halftone-studio',
-  status: 'pending',
+  status: 'available',
   labelKey: 'nav.halftoneStudio',
 };
