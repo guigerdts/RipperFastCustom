@@ -97,9 +97,11 @@ declare module 'uxp' {
   }
 
   /**
-   * Plugin-private durable storage. `getDataFolder()` needs the `localFileSystem`
-   * manifest permission (`"request"`), which this build does not declare yet, so
-   * the profile store reports itself unavailable instead of assuming it exists.
+   * Plugin-private durable storage. Both shipped manifests declare
+   * `requiredPermissions.localFileSystem: "request"`, so `getDataFolder()` is
+   * the durable location the profile store writes to. The member is still
+   * feature-detected: an older host that does not expose it leaves the store
+   * unavailable instead of failing silently.
    */
   export interface UxpLocalFileSystem {
     readonly getDataFolder?: () => Promise<UxpFolder>;

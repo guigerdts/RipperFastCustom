@@ -8,11 +8,11 @@
  *
  * Two honest limits, both deliberate:
  *
- * - `getDataFolder()` requires the `localFileSystem` manifest permission. The
- *   current manifests do not declare it (adding a permission is its own ticket),
- *   so on a shipped build this factory returns `null` and the profile UI will
- *   offer no persistence until that permission is added. It never pretends a
- *   store exists.
+ * - Both shipped manifests declare `requiredPermissions.localFileSystem:
+ *   "request"`, which is what `getDataFolder()` needs. The factory still returns
+ *   `null` when the running host does not expose the module or the member, and
+ *   the profile UI then reports session-only storage instead of pretending a
+ *   durable store exists.
  * - Every member is feature-detected before it is called. A missing module or
  *   member yields `null`; a failed read yields `null`; nothing throws just
  *   because the host is older.

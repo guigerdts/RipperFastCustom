@@ -36,9 +36,9 @@ describe('shipped manifests', () => {
     }
   });
 
-  it('request no permissions in either build', () => {
-    expect(modern['requiredPermissions']).toEqual({});
-    expect(legacy['requiredPermissions']).toEqual({});
+  it('declare only the file system permission profile persistence needs', () => {
+    expect(modern['requiredPermissions']).toEqual({ localFileSystem: 'request' });
+    expect(legacy['requiredPermissions']).toEqual({ localFileSystem: 'request' });
   });
 });
 
@@ -101,9 +101,32 @@ describe('validateManifest negative cases', () => {
 
   it('rejects unnecessary permissions', () => {
     const broken = clone(modern);
-    broken['requiredPermissions'] = { network: { domains: ['https://example.com'] } };
+    broken['requiredPermissions'] = {
+      localFileSystem: 'request',
+      network: { domains: ['https://example.com'] },
+    };
     expect(
       validateManifest(broken).some((issue) => issue.path === 'requiredPermissions.network'),
+    ).toBe(true);
+  });
+
+  it('rejects a manifest that drops the file system permission', () => {
+    const broken = clone(modern);
+    broken['requiredPermissions'] = {};
+    expect(
+      validateManifest(broken).some(
+        (issue) => issue.path === 'requiredPermissions.localFileSystem',
+      ),
+    ).toBe(true);
+  });
+
+  it('rejects a file system permission that would disable the pickers', () => {
+    const broken = clone(legacy);
+    broken['requiredPermissions'] = { localFileSystem: 'plugin' };
+    expect(
+      validateManifest(broken).some(
+        (issue) => issue.path === 'requiredPermissions.localFileSystem',
+      ),
     ).toBe(true);
   });
 

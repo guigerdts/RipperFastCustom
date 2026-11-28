@@ -13,6 +13,14 @@ export interface ManifestIssue {
 
 const FORBIDDEN_PERMISSION_KEYS = ['network', 'launchProcess', 'webview', 'clipboard'] as const;
 
+/**
+ * The only permission this build declares. Profile persistence writes its files
+ * to `getDataFolder()`, and import/export use the host pickers, so the value must
+ * be `request`: `plugin` would grant the data folder alone and leave the pickers
+ * unusable.
+ */
+const REQUIRED_FILE_SYSTEM_PERMISSION = 'request';
+
 export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
@@ -154,24 +162,25 @@ export function validateManifest(value: unknown): readonly ManifestIssue[] {
   }
 
   const permissions = value['requiredPermissions'];
-  if (permissions !== undefined) {
-    if (!isRecord(permissions)) {
-      issues.push({ path: 'requiredPermissions', message: 'must be an object' });
-    } else {
-      for (const key of FORBIDDEN_PERMISSION_KEYS) {
-        if (permissions[key] !== undefined) {
-          issues.push({
-            path: `requiredPermissions.${key}`,
-            message: 'is not required by this build',
-          });
-        }
-      }
-      if (permissions['localFileSystem'] !== undefined) {
+  if (!isRecord(permissions)) {
+    issues.push({
+      path: 'requiredPermissions',
+      message: 'must be an object declaring the local file system permission',
+    });
+  } else {
+    for (const key of FORBIDDEN_PERMISSION_KEYS) {
+      if (permissions[key] !== undefined) {
         issues.push({
-          path: 'requiredPermissions.localFileSystem',
+          path: `requiredPermissions.${key}`,
           message: 'is not required by this build',
         });
       }
+    }
+    if (permissions['localFileSystem'] !== REQUIRED_FILE_SYSTEM_PERMISSION) {
+      issues.push({
+        path: 'requiredPermissions.localFileSystem',
+        message: `must be ${REQUIRED_FILE_SYSTEM_PERMISSION}: profiles persist in the plugin data folder and import/export use the host pickers`,
+      });
     }
   }
 

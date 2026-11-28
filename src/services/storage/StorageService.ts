@@ -1,8 +1,9 @@
 /**
  * Key/value storage scoped to the running plugin session.
  *
- * v0.1.0 deliberately stays in memory: persisting to disk would require a
- * `localFileSystem` manifest permission that no current feature needs.
+ * This service stays in memory. Durable storage belongs to the profile
+ * repository, which writes through the host file system into the plugin data
+ * folder; nothing here duplicates that store.
  */
 export interface StorageService {
   get(key: string): string | null;
