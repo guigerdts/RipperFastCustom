@@ -73,14 +73,17 @@ was simply not inspected.
 
 ---
 
-## D6 — Empty `requiredPermissions`
+## D6 — Empty `requiredPermissions` (superseded by ADR-0013)
 
-**Decision.** Ship `requiredPermissions: {}`.
+**Decision (historical).** Ship `requiredPermissions: {}` in v0.1.0.
 
 **Why.** v0.1.0 performs no network access and no filesystem access: storage is an
 in-memory `StorageService` (`createInMemoryStorage`). Requesting `network`, `localFileSystem`
 or `clipboard` "just in case" would violate the minimum-permissions rule and trigger user
 consent prompts for nothing. Permissions are added only with the feature that needs them.
+
+**Status:** superseded. The durable-profile feature now needs the plugin data folder, so both
+manifests declare `localFileSystem: "request"`. See `docs/adr/0013-local-file-system-permission-for-profiles.md`.
 
 ---
 

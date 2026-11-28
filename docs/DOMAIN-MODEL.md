@@ -118,5 +118,5 @@ profile-owned; mesh count as a profile constraint.
 
 - `GLOSSARY.md` — vocabulary and verification status.
 - `docs/adr/0001`–`0010` — decisions made from this model.
-- `docs/DECISIONS.md` — closed E0/E1 record (D1–D14).
+- `docs/DECISIONS.md` — closed E0/E1 record (D1–D14); later decisions live in `docs/adr/`.
 - `.scratch/halftone-engine/issues/01-domain-grill-agenda.md` — the grilling session.
