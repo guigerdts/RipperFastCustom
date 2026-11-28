@@ -81,7 +81,7 @@ document records the plan, the observable requirements and the log.
 | T9  | S7          | inline       | done   | shell + module status — `53598e6`, `4686c89`     |
 | T10 | S9          | inline       | done   | `docs/product-scope-inventory.md` — `cc3b4ae`    |
 | T11 | S3, S6      | inline       | done   | studio/compat docs — `e5c3bce`                   |
-| T12 | S2, S7, S8  | inline       | active | full check, build, GGA, integration              |
+| T12 | S2, S7, S8  | inline       | done   | check/build/GGA green; `025cb4e` on origin/master |
 
 ## Log
 
@@ -138,3 +138,10 @@ decision moved to `docs/adr/0013-...` because `docs/DECISIONS.md` is the closed 
 D6 is marked superseded. New: `docs/halftone-studio.md`. Updated README, ROADMAP, COMPATIBILITY,
 ARCHITECTURE, DOMAIN-MODEL, production-profiles and `compatibility-uxp.md` §5 to remove the
 now-false "no localFileSystem permission" claim. Commits `cc3b4ae`, `e5c3bce`.
+
+L7 (2026-11-28, T12): ticket closed. `npm run check` exit 0 (750 passed, 5 skipped), `npm run
+build` produced both staged packages (152.2 kB bundle), `git diff --check` clean, GGA passed on
+every commit. Local `master` and `origin/master` both at `025cb4e` with a clean tree. The only
+open item is host verification: loading the panel in Photoshop, the close-and-reopen persistence
+check and the pickers, all recorded as pending in `docs/COMPATIBILITY.md` and the ticket.
+

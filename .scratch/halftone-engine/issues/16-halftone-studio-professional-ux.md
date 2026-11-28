@@ -1,6 +1,6 @@
 ---
 Type: task
-Status: review
+Status: closed
 Feature: halftone-engine
 Ticket: 16
 ---
@@ -105,7 +105,7 @@ separation, profile change history (not persisted by the contract), and any new 
       Imaging.
 - [x] No simulated preview or simulated processing.
 - [x] Tests, typecheck, lint, format, build, `git diff --check` and GGA pass.
-- [ ] Work is integrated on `origin/master` with a clean tree. (pending final push)
+- [x] Work is integrated on `origin/master` with a clean tree (`025cb4e`).
 - [x] The scope inventory states the original enumeration is absent from the repository.
 
 ## 4. Evidence
