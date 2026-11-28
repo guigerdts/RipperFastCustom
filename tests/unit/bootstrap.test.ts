@@ -161,6 +161,123 @@ describe('panel mounting', () => {
   });
 });
 
+describe('profile workspace wiring', () => {
+  function uxpWithDataFolder(): Record<string, unknown> {
+    const files = new Map<string, string>();
+    const folder = {
+      createFile: async (name: string) => ({
+        name,
+        write: async (contents: string) => {
+          files.set(name, contents);
+        },
+        read: async () => files.get(name) ?? '',
+        delete: async () => {
+          files.delete(name);
+        },
+      }),
+      getEntry: async (name: string) => {
+        if (!files.has(name)) throw new Error('missing');
+        return {
+          name,
+          read: async () => files.get(name) ?? '',
+          write: async (contents: string) => {
+            files.set(name, contents);
+          },
+          delete: async () => {
+            files.delete(name);
+          },
+        };
+      },
+      getEntries: async () => [...files.keys()].map((name) => ({ name })),
+    };
+    return {
+      host: { name: 'photoshop', version: '24.4.0' },
+      versions: { uxp: 'uxp-7.0.0' },
+      storage: { localFileSystem: { getDataFolder: async () => folder } },
+    };
+  }
+
+  it('uses the plugin data folder when the host exposes one', () => {
+    const context = createAppContext({
+      loader: createFakeLoader({
+        photoshop: createFakePhotoshopModule(),
+        uxp: uxpWithDataFolder(),
+      }),
+    });
+
+    expect(context.profiles.getState().storage).toBe('plugin-data');
+    const entry = context.diagnostics
+      .entries()
+      .find((item) => item.code === 'environment.profileStore');
+    expect(entry?.message).toBe('plugin-data');
+  });
+
+  it('falls back to session storage when the host exposes no file system', () => {
+    const context = createAppContext({
+      loader: createFakeLoader({
+        photoshop: createFakePhotoshopModule(),
+        uxp: createFakeUxpModule(),
+      }),
+    });
+
+    expect(context.profiles.getState().storage).toBe('session');
+    const entry = context.diagnostics
+      .entries()
+      .find((item) => item.code === 'environment.profileStore');
+    expect(entry?.message).toBe('session');
+    expect(context.diagnostics.hasErrors()).toBe(false);
+  });
+
+  it('round-trips a saved profile through the plugin data folder', async () => {
+    const uxp = uxpWithDataFolder();
+    const loader = createFakeLoader({ photoshop: createFakePhotoshopModule(), uxp });
+    const first = createAppContext({ loader });
+
+    await first.profiles.refresh();
+    first.profiles.newProfile();
+    first.profiles.draft((document) => ({
+      ...document,
+      metadata: { ...document.metadata, name: 'Job' },
+    }));
+    await first.profiles.save();
+    const savedId = first.profiles.getState().selectedId;
+
+    const second = createAppContext({ loader });
+    await second.profiles.refresh();
+
+    expect(second.profiles.getState().storage).toBe('plugin-data');
+    expect(savedId).not.toBeNull();
+    expect(second.profiles.getState().listing.documents.map((document) => document.id)).toContain(
+      savedId,
+    );
+  });
+
+  it('keeps the panel mountable when the profile store is unusable', async () => {
+    const root = document.createElement('div');
+    const context = createAppContext({
+      loader: createFakeLoader({
+        photoshop: createFakePhotoshopModule(),
+        uxp: {
+          storage: {
+            localFileSystem: {
+              getDataFolder: async () => {
+                throw new Error('folder unavailable');
+              },
+            },
+          },
+        },
+      }),
+    });
+
+    const handle = mountApp(root, context);
+    await context.profiles.refresh();
+
+    expect(handle.getScreen()).toBe('dashboard');
+    expect(context.profiles.getState().listing.storageError).toBe('folder unavailable');
+    expect(context.diagnostics.hasErrors()).toBe(false);
+  });
+});
+
 describe('session storage', () => {
   it('carries the chosen locale into a new context using the same storage', () => {
     const storage = createInMemoryStorage();
