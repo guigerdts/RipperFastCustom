@@ -151,10 +151,14 @@ plugin.
 ## 6. Engines and modules
 
 `src/engines/` holds the pure image-processing kernels. `halftone/` is implemented at contract
-level (geometry, separation, tonal chain, snapshot, preview types); `color/`, `morphology/`,
-`graphics/` and `export/` still contain only a README stating their responsibility and boundary
-rules (see `src/engines/README.md`): pure, deterministic, no Photoshop, no DOM, no I/O. Code is
-added only when the corresponding module is scheduled.
+level (geometry, separation, tonal chain, snapshot, preview types); `color/` is implemented at
+engine level (device RGB/CMYK conversion, ink coverage, declared ink limits and TAC, and
+straight-edge trapping math — no ICC, no pixel work; see `src/engines/color/README.md` and
+`docs/adr/0014`); `morphology/`, `graphics/` and `export/` still contain only a README stating
+their responsibility and boundary rules (see `src/engines/README.md`): pure, deterministic, no
+Photoshop, no DOM, no I/O. Code is added only when the corresponding module is scheduled. An
+engine never imports another engine's implementation upward: `halftone` may depend on `color`
+semantics, `color` depends on neither.
 
 `src/modules/` declares the six feature modules as typed contracts, aggregated by
 `registry.ts`. `halftone-studio` reports `status: 'available'` and mounts the profile screen;

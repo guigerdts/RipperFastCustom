@@ -35,6 +35,21 @@ real persistence, and the file pickers, can only be run inside Photoshop.
 
 ---
 
+## Now — color engine (done in this repository)
+
+- [x] Device-space RGB <-> CMYK conversion with explicit `device-approximation` provenance;
+      no ICC profile, no colorimetric claim (`docs/adr/0014`)
+- [x] Spot inks preserved with identity and tint; cross-space spot conversion refused
+- [x] Per-channel ink coverage, process/spot subtotals and uncapped total coverage
+- [x] Caller-declared per-channel and total ink limits with stable diagnostics (TAC)
+- [x] Straight-edge trapping math (expand/choke along the outward normal); no rasterization
+
+Not in v1, by decision: ICC conversion, spot ink characterization, polygon/join trapping and
+any pixel operation. The halftone engine's `icc` separation mode keeps using a caller-supplied
+converter; the color engine does not provide one.
+
+---
+
 ## Next — v0.2.0 host verification (blocking)
 
 Nothing below should be considered real until this step is executed on Windows.
@@ -60,6 +75,9 @@ Each engine lands with its own tests; none may import Photoshop.
 | `morphology` | Erosion/dilate/outline, separation of strokes         | —            |
 | `graphics`   | Raster primitives, masks, anti-aliasing               | `morphology` |
 | `export`     | Format writers, DPI metadata, naming conventions      | —            |
+
+`color` is implemented at engine level (see _Now — color engine_ above). The remaining four
+are still boundary READMEs with no kernels.
 
 ---
 
