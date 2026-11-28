@@ -279,8 +279,10 @@ reachable on 22.0 with one manifest.
 
 Rejected because:
 
-- it adds `requiredPermissions.localFileSystem`, which triggers a user consent
-  prompt for every install (D6 currently promises none);
+- the permission argument has since changed: this build already declares
+  `requiredPermissions.localFileSystem: "request"` for durable production
+  profiles (`docs/adr/0013`), so `batchPlay` file I/O no longer adds the consent prompt that
+  D6 once avoided. The rejection does **not** rest on permissions any more;
 - it needs a hand-written TIFF encoder/decoder in the plugin, a second binary
   format to keep correct across 8/16-bit, and a large new failure surface;
 - it round-trips full rasters through disk, which is slower and worse for large

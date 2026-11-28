@@ -27,7 +27,7 @@ capability detection is done by feature presence (see `docs/ARCHITECTURE.md` §2
   "manifestVersion": 4,
   "host": { "app": "PS", "minVersion": "22.0.0", "data": { "apiVersion": 1 } },
   "entrypoints": [{ "type": "panel", "id": "ripperfastcustom.main", "main": "index.html" }],
-  "requiredPermissions": {}, // deliberately empty — see DECISIONS.md D6
+  "requiredPermissions": { "localFileSystem": "request" }, // durable production profiles — see ADR-0013
 }
 ```
 
@@ -38,6 +38,10 @@ capability detection is done by feature presence (see `docs/ARCHITECTURE.md` §2
 - **No C++ / native dependencies.** The plugin is HTML + CSS + JavaScript only.
 - **API v2 is not required.** Where a v2-only member is detected, the capability is
   reported `unavailable` and the UI states it; nothing is executed against it.
+- **One declared permission:** `localFileSystem: "request"`, used for production-profile
+  storage (`getDataFolder()`) and the profile import/export pickers. Nothing requests
+  `network`, `clipboard` or any other capability. The value is enforced by
+  `src/validation/manifest.ts` and its tests.
 
 ---
 
@@ -45,19 +49,23 @@ capability detection is done by feature presence (see `docs/ARCHITECTURE.md` §2
 
 ### Verified in this environment (Linux, no Photoshop)
 
-| Claim                                                       | Evidence                                                 |
-| ----------------------------------------------------------- | -------------------------------------------------------- |
-| Manifest is valid for the v4 contract                       | `tests/compatibility/manifest.test.ts` — 13 assertions   |
-| TypeScript compiles in strict mode                          | `npx tsc --noEmit` → 0 errors                            |
-| Lint and formatting are clean                               | `npx eslint .`, `npx prettier --check .` → 0             |
-| Host-independent behaviour                                  | `npm test` → **66 passing**, 4 integration skipped       |
-| Architecture boundary (only adapters touch the host)        | `tests/compatibility/architecture-boundary.test.ts`      |
-| i18n key parity ES/EN, no hardcoded UI copy                 | `tests/unit/i18n.test.ts`                                |
-| Capability detection (available / unavailable / unknown)    | `tests/unit/capabilities.test.ts`                        |
-| Version parsing and API-version mapping                     | `tests/unit/version.test.ts`                             |
-| Config validation and defaults                              | `tests/unit/config-validation.test.ts`                   |
-| Application init, mount, offline degradation, locale switch | `tests/unit/bootstrap.test.ts` (13)                      |
-| Build produces an installable `dist/`                       | `npm run build` → IIFE bundle + inlined theme + manifest |
+| Claim                                                       | Evidence                                                                   |
+| ----------------------------------------------------------- | -------------------------------------------------------------------------- |
+| Manifest is valid for the v4 contract                       | `tests/compatibility/manifest.test.ts` — 17 assertions                     |
+| TypeScript compiles in strict mode                          | `npx tsc --noEmit` → 0 errors                                              |
+| Lint and formatting are clean                               | `npx eslint .`, `npx prettier --check .` → 0                               |
+| Host-independent behaviour                                  | `npm test` → **750 passing**, 5 skipped                                    |
+| Architecture boundary (only adapters touch the host)        | `tests/compatibility/architecture-boundary.test.ts`                        |
+| i18n key parity ES/EN, no hardcoded UI copy                 | `tests/unit/i18n.test.ts`                                                  |
+| Capability detection (available / unavailable / unknown)    | `tests/unit/capabilities.test.ts`                                          |
+| Version parsing and API-version mapping                     | `tests/unit/version.test.ts`                                               |
+| Config validation and defaults                              | `tests/unit/config-validation.test.ts`                                     |
+| Application init, mount, offline degradation, locale switch | `tests/unit/bootstrap.test.ts`                                             |
+| Profile document, schema gate, serialisation, diagnostics   | `tests/unit/halftone/profiles/`                                            |
+| Profile workspace: dirty, conflict, corrupt, import/export  | `tests/unit/halftone-studio/`                                              |
+| Halftone Studio DOM surface (levels, channels, preview)     | `tests/unit/halftone-studio/studio-screen.test.ts`                         |
+| Profile storage and pickers against fakes                   | `tests/unit/adapters/profileFileSystem.test.ts`, `profileTransfer.test.ts` |
+| Build produces an installable `dist/`                       | `npm run build` → IIFE bundle + inlined theme + manifest                   |
 
 ### Pending — requires real Photoshop on Windows/macOS
 
@@ -73,6 +81,8 @@ These are **declared as skipped tests**, not as passing ones:
 | `executeAsModal` availability on API v1                   | Requires the Photoshop DOM                                 |
 | Photoshop 22.0.0 specifically                             | Oldest supported host; not installed                       |
 | Newest Photoshop (2025/2026) with API v1 rollback         | Not installed                                              |
+| Profile persisted to `getDataFolder()` and reloaded       | Requires a real host; proven with fakes only here          |
+| Profile import/export pickers                             | Require the UXP file pickers                               |
 
 ### Environment limitations on this machine
 

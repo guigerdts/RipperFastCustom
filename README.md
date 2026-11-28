@@ -3,26 +3,30 @@
 Professional Adobe Photoshop plugin for **screen printing (serigrafía)**, **DTF** and
 advanced **halftone** generation.
 
-**Status:** v0.1.0 — foundation release (tasks E0/E1). The plugin loads as a real UXP panel
-with environment detection, bilingual UI and a modular architecture. Feature modules are
-declared but intentionally **not implemented yet**; they appear as explicit pending sections.
+**Status:** v0.1.0 — foundation release plus the first functional module. The plugin loads as a
+real UXP panel with environment detection, bilingual UI and a modular architecture. **Halftone
+Studio** manages production profiles (three levels, diagnostics, import/export and durable UXP
+storage); the remaining feature modules are declared but intentionally **not implemented yet**
+and appear as explicit pending sections.
 
 ---
 
 ## What this release contains
 
-| Area                                                                                                             | State                                |
-| ---------------------------------------------------------------------------------------------------------------- | ------------------------------------ |
-| UXP manifest v4, Photoshop `minVersion 22.0.0`, API **v1**                                                       | done                                 |
-| Floating panel with graphite/electric-blue theme                                                                 | done                                 |
-| 8-section navigation (Dashboard · Serigrafía · DTF · Halftone · Calibration · Preflight · Production · Settings) | done                                 |
-| Environment detection (Photoshop version, UXP version, active document, capabilities)                            | done                                 |
-| Spanish/English i18n with typed keys and instant switching                                                       | done                                 |
-| Adapter layer (`PhotoshopHostAdapter`, `DocumentService`, `LayerService`, `UXPEnvironmentService`)               | done                                 |
-| Automated tests (host-independent)                                                                               | done — 107 passed, 4 skipped         |
-| Installable build in `dist/`                                                                                     | done                                 |
-| Loading inside real Photoshop                                                                                    | **pending — requires Windows**       |
-| Screen printing / DTF / halftone engines                                                                         | pending (boundaries documented only) |
+| Area                                                                                                             | State                                                           |
+| ---------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| UXP manifest v4, Photoshop `minVersion 22.0.0`, API **v1**                                                       | done                                                            |
+| Floating panel with graphite/electric-blue theme                                                                 | done                                                            |
+| 8-section navigation (Dashboard · Serigrafía · DTF · Halftone · Calibration · Preflight · Production · Settings) | done                                                            |
+| Environment detection (Photoshop version, UXP version, active document, capabilities)                            | done                                                            |
+| Spanish/English i18n with typed keys and instant switching                                                       | done                                                            |
+| Adapter layer (`PhotoshopHostAdapter`, `DocumentService`, `LayerService`, `UXPEnvironmentService`)               | done                                                            |
+| Halftone Studio: three-level profile editor over one `ProductionProfileDocument`                                 | done                                                            |
+| Production profiles: repository, diagnostics, import/export, durable UXP storage (`getDataFolder()`)             | done (host check pending)                                       |
+| Automated tests (host-independent)                                                                               | done — 750 passed, 5 skipped                                    |
+| Installable build in `dist/`                                                                                     | done                                                            |
+| Loading inside real Photoshop                                                                                    | **pending — requires Windows**                                  |
+| Screen printing / DTF / halftone pixel engines                                                                   | pending (halftone contract implemented; others documented only) |
 
 ---
 
@@ -86,8 +90,8 @@ src/
     photoshop/dom/       DOM adapter, shared by both staged manifests
     uxp/                 UXP environment service
     runtime/             Injectable module loader (test seam)
-  engines/               Pure processing kernels (boundaries only, no code yet)
-  modules/               Feature module contracts + registry (all pending)
+  engines/               Pure processing kernels (halftone implemented; color/morphology/graphics/export documented)
+  modules/               Feature module contracts + registry (Halftone Studio available; rest pending)
   services/              Storage (session) and diagnostics
   i18n/                  Spanish (canonical) + English dictionaries
   validation/            Manifest, staged-set, config and version validation
@@ -107,6 +111,8 @@ docs/                    Architecture, compatibility, development, decisions, ro
 - [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md) — Photoshop 22.0+ contract and version semantics
 - [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) — setup, testing, packaging, Windows/Ubuntu workflow
 - [docs/DECISIONS.md](docs/DECISIONS.md) — why each technical choice was made
+- [docs/halftone-studio.md](docs/halftone-studio.md) — the Halftone Studio screen, levels, profiles, diagnostics and persistence
+- [docs/product-scope-inventory.md](docs/product-scope-inventory.md) — recoverable product scope, with the explicit statement that no original 15/20-item list exists
 - [docs/production-profiles.md](docs/production-profiles.md) — the production-profile contract, persistence and profile UX
 - [docs/ROADMAP.md](docs/ROADMAP.md) — what lands next
 

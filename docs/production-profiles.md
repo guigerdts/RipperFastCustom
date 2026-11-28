@@ -143,15 +143,15 @@ plugin upgrades. Consequences:
 - the store survives an upgrade that clears web-style storage.
 
 **Verified:** `getDataFolder()` requires the `localFileSystem` manifest permission. **Decision:**
-this ticket does not add that permission — changing a manifest permission is its own change with its
-own compatibility review. Until then `createUxpProfileFileSystem` returns `null`, the repository is
-simply unavailable, and nothing pretends a store exists. Adding the permission is a follow-up
-ticket; the port, the repositories and the adapter are already in place and tested.
+both shipped manifests now declare `requiredPermissions.localFileSystem: "request"`, and the
+Halftone Studio reads and writes profiles through it (see `docs/adr/0013`). When a host
+does not expose the module or member, `createUxpProfileFileSystem` returns `null`, the repository
+is unavailable, the screen reports session-only storage, and nothing pretends a store exists.
 
-## 7. The three-level UX (next ticket)
+## 7. The three-level UX
 
-The profile editor is not part of this ticket, but the contract fixes what it must be able to
-express. The planned interface has three levels over the same document:
+The contract fixes what the editor must be able to express, and the editor now exists in
+`docs/halftone-studio.md`. It has three levels over the same document:
 
 1. **Basic** — pick a profile, see its name, inks, output resolution and screen ruling. Everything
    else is read-only. This is what an operator uses to print a job that already has a profile.
@@ -167,4 +167,5 @@ sections, no marketing copy, no decorative gradients — dense production UI wit
 feedback.
 
 Unsaved edits are staged in the form; nothing is written until the document validates without
-errors, and a save through the repository reports `conflict` instead of overwriting.
+errors, and a save through the repository reports `conflict` instead of overwriting. The screen
+never re-validates: it renders the `ProfileIssue[]` this contract produces.

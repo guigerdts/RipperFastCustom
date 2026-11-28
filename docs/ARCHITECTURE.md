@@ -114,6 +114,7 @@ src/ui/
   shell/navigation.ts     The eight ordered sections
   shell/Shell.ts          Header, navigation, active screen, locale subscription
   screens/dashboard/      Environment and document readout
+  screens/halftone-studio/ Three-level profile studio (list, panels, diagnostics, preview)
   screens/pending/        Honest placeholder for unimplemented modules
   screens/settings/       Language switch + about
 ```
@@ -149,15 +150,16 @@ plugin.
 
 ## 6. Engines and modules
 
-`src/engines/` holds the future image-processing kernels. Today each subdirectory contains
-only a README stating its responsibility and boundary rules (see `src/engines/README.md`):
-pure, deterministic, no Photoshop, no DOM, no I/O. Code is added only when the corresponding
-module is scheduled — empty interfaces would be speculative abstraction.
+`src/engines/` holds the pure image-processing kernels. `halftone/` is implemented at contract
+level (geometry, separation, tonal chain, snapshot, preview types); `color/`, `morphology/`,
+`graphics/` and `export/` still contain only a README stating their responsibility and boundary
+rules (see `src/engines/README.md`): pure, deterministic, no Photoshop, no DOM, no I/O. Code is
+added only when the corresponding module is scheduled.
 
-`src/modules/` declares the six feature modules as typed contracts with
-`status: 'pending'`, aggregated by `registry.ts`. The shell reads that registry to render the
-pending dot in the navigation and the pending screen body. Nothing is faked: a pending module
-has no code paths at all.
+`src/modules/` declares the six feature modules as typed contracts, aggregated by
+`registry.ts`. `halftone-studio` reports `status: 'available'` and mounts the profile screen;
+the rest report `status: 'pending'`, and the shell renders the pending dot and pending screen
+body for them. Nothing is faked: a pending module has no code paths at all.
 
 ---
 
