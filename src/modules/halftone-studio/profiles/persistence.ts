@@ -14,8 +14,9 @@
  *
  * Every operation returns a discriminated result instead of throwing, so the UI
  * can present a specific message. Nothing is silently overwritten or lost: a
- * conflict, a missing profile, an invalid profile and a corrupt file are distinct
- * outcomes.
+ * conflict, a missing profile, an invalid profile, a corrupt file and a failed
+ * file-system call are distinct outcomes. A storage failure is never reported as
+ * success, and a listing that could not be read is never reported as empty.
  */
 
 import type { ProductionProfileDocument } from './model';
@@ -34,11 +35,19 @@ export interface ProfileFileSystem {
   remove(name: string): Promise<void>;
 }
 
+/** The file operations a storage failure can name. */
+export type ProfileStoreOperation = 'read' | 'write' | 'list' | 'remove';
+
 export type ProfileStoreError =
   | { readonly code: 'not_found'; readonly id: string }
   | { readonly code: 'conflict'; readonly id: string }
   | { readonly code: 'invalid'; readonly id: string; readonly issues: readonly ProfileIssue[] }
-  | { readonly code: 'corrupt'; readonly id: string; readonly issues: readonly ProfileIssue[] };
+  | { readonly code: 'corrupt'; readonly id: string; readonly issues: readonly ProfileIssue[] }
+  | {
+      readonly code: 'storage';
+      readonly operation: ProfileStoreOperation;
+      readonly message: string;
+    };
 
 export type ProfileStoreResult<T> =
   | { readonly ok: true; readonly value: T }
@@ -53,6 +62,11 @@ export interface ProfileStoreProblem {
 export interface ProfileListing {
   readonly documents: readonly ProductionProfileDocument[];
   readonly problems: readonly ProfileStoreProblem[];
+  /**
+   * Why the listing is incomplete, when the file system failed. `null` means the
+   * listing is the complete set of stored files the repository can see.
+   */
+  readonly storageError: string | null;
 }
 
 export interface ProfileRepository {
@@ -103,6 +117,19 @@ function invalidId(id: string): ProfileStoreResult<never> {
   };
 }
 
+function describeFailure(error: unknown): string {
+  if (error instanceof Error && error.message.trim().length > 0) return error.message;
+  if (typeof error === 'string' && error.trim().length > 0) return error;
+  return 'unknown storage error';
+}
+
+function storageFailure(
+  operation: ProfileStoreOperation,
+  error: unknown,
+): { readonly ok: false; readonly error: ProfileStoreError } {
+  return { ok: false, error: { code: 'storage', operation, message: describeFailure(error) } };
+}
+
 /**
  * Builds the repository over a file system. `clock` is injected so tests can
  * produce deterministic `createdAt`/`updatedAt` values when duplicating.
@@ -118,7 +145,12 @@ export function createRepository(
   async function get(id: string): Promise<ProfileStoreResult<ProductionProfileDocument>> {
     if (!isSafeProfileId(id)) return invalidId(id);
 
-    const raw = await readFile(id);
+    let raw: string | null;
+    try {
+      raw = await readFile(id);
+    } catch (error) {
+      return storageFailure('read', error);
+    }
     if (raw === null) return { ok: false, error: { code: 'not_found', id } };
 
     const parsed = parseProfileJson(raw);
@@ -142,11 +174,21 @@ export function createRepository(
     const invalid = checkUsable(document);
     if (invalid !== null) return invalid;
 
-    if ((await readFile(document.id)) !== null) {
+    let existing: string | null;
+    try {
+      existing = await readFile(document.id);
+    } catch (error) {
+      return storageFailure('read', error);
+    }
+    if (existing !== null) {
       return { ok: false, error: { code: 'conflict', id: document.id } };
     }
 
-    await fileSystem.write(fileFor(document.id), serializeProfileDocument(document));
+    try {
+      await fileSystem.write(fileFor(document.id), serializeProfileDocument(document));
+    } catch (error) {
+      return storageFailure('write', error);
+    }
     return { ok: true, value: document };
   }
 
@@ -156,11 +198,21 @@ export function createRepository(
     const invalid = checkUsable(document);
     if (invalid !== null) return invalid;
 
-    if ((await readFile(document.id)) === null) {
+    let existing: string | null;
+    try {
+      existing = await readFile(document.id);
+    } catch (error) {
+      return storageFailure('read', error);
+    }
+    if (existing === null) {
       return { ok: false, error: { code: 'not_found', id: document.id } };
     }
 
-    await fileSystem.write(fileFor(document.id), serializeProfileDocument(document));
+    try {
+      await fileSystem.write(fileFor(document.id), serializeProfileDocument(document));
+    } catch (error) {
+      return storageFailure('write', error);
+    }
     return { ok: true, value: document };
   }
 
@@ -187,9 +239,20 @@ export function createRepository(
 
   async function remove(id: string): Promise<ProfileStoreResult<void>> {
     if (!isSafeProfileId(id)) return invalidId(id);
-    if ((await readFile(id)) === null) return { ok: false, error: { code: 'not_found', id } };
 
-    await fileSystem.remove(fileFor(id));
+    let existing: string | null;
+    try {
+      existing = await readFile(id);
+    } catch (error) {
+      return storageFailure('read', error);
+    }
+    if (existing === null) return { ok: false, error: { code: 'not_found', id } };
+
+    try {
+      await fileSystem.remove(fileFor(id));
+    } catch (error) {
+      return storageFailure('remove', error);
+    }
     return { ok: true, value: undefined };
   }
 
@@ -197,11 +260,25 @@ export function createRepository(
     const documents: ProductionProfileDocument[] = [];
     const problems: ProfileStoreProblem[] = [];
 
-    for (const name of await fileSystem.list()) {
+    let names: readonly string[];
+    try {
+      names = await fileSystem.list();
+    } catch (error) {
+      return { documents, problems, storageError: describeFailure(error) };
+    }
+
+    let storageError: string | null = null;
+    for (const name of names) {
       const id = idFromFile(name);
       if (id === null) continue;
 
-      const raw = await fileSystem.read(name);
+      let raw: string | null;
+      try {
+        raw = await fileSystem.read(name);
+      } catch (error) {
+        storageError ??= describeFailure(error);
+        continue;
+      }
       if (raw === null) continue;
 
       const parsed = parseProfileJson(raw);
@@ -211,7 +288,7 @@ export function createRepository(
 
     documents.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
     problems.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
-    return { documents, problems };
+    return { documents, problems, storageError };
   }
 
   return { list, get, create, update, duplicate, remove };

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { channel, validProfile } from '../../../helpers/profileFixtures';
+import { serializeProfileDocument } from '../../../../src/modules/halftone-studio/profiles/serialization';
 import {
   createFileProfileRepository,
   createInMemoryProfileRepository,
@@ -152,5 +153,69 @@ describe('file-backed profile repository', () => {
 
     const listing = await repo.list();
     expect(listing.documents.map((document) => document.id)).toEqual(['alpha', 'zeta']);
+  });
+});
+
+describe('storage failures', () => {
+  const failing = (operation: 'read' | 'write' | 'list' | 'remove'): ProfileFileSystem => ({
+    read: async (name) => {
+      if (operation === 'read') throw new Error('permission denied');
+      if (operation === 'write') return null;
+      return name === 'screen-print-cmyk.json' ? serializeProfileDocument(validProfile()) : null;
+    },
+    write: async () => {
+      if (operation === 'write') throw new Error('permission denied');
+    },
+    list: async () => {
+      if (operation === 'list') throw new Error('permission denied');
+      return ['screen-print-cmyk.json'];
+    },
+    remove: async () => {
+      if (operation === 'remove') throw new Error('permission denied');
+    },
+  });
+
+  it('reports a failed write instead of claiming the save succeeded', async () => {
+    const repo = createFileProfileRepository(failing('write'));
+    const result = await repo.create(validProfile());
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.error.code).toBe('storage');
+  });
+
+  it('reports a failed read on get as storage, not as corruption', async () => {
+    const repo = createFileProfileRepository(failing('read'));
+    const result = await repo.get('screen-print-cmyk');
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.error.code).toBe('storage');
+  });
+
+  it('reports a failed removal', async () => {
+    const repo = createFileProfileRepository(failing('remove'));
+    const result = await repo.remove('screen-print-cmyk');
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.error.code).toBe('storage');
+  });
+
+  it('reports a failed listing instead of an empty one', async () => {
+    const repo = createFileProfileRepository(failing('list'));
+    const listing = await repo.list();
+    expect(listing.documents).toEqual([]);
+    expect(listing.storageError).toBe('permission denied');
+  });
+
+  it('reports a file that could not be read while listing the rest', async () => {
+    const repo = createFileProfileRepository({
+      read: async (name) => {
+        if (name === 'a.json') throw new Error('read error');
+        return serializeProfileDocument(validProfile({ id: 'b' }));
+      },
+      write: async () => undefined,
+      list: async () => ['a.json', 'b.json'],
+      remove: async () => undefined,
+    });
+
+    const listing = await repo.list();
+    expect(listing.documents.map((document) => document.id)).toEqual(['b']);
+    expect(listing.storageError).toBe('read error');
   });
 });
