@@ -1,6 +1,6 @@
 ---
 Type: task
-Status: claimed
+Status: review
 Feature: halftone-engine
 Ticket: 16
 ---
@@ -90,23 +90,23 @@ separation, profile change history (not persisted by the contract), and any new 
 
 ## 3. Acceptance criteria
 
-- [ ] Halftone Studio is a functional screen, no longer a pending placeholder.
-- [ ] The three levels operate on the same document; Basic cannot alter screening parameters.
-- [ ] Profile management works: list, open, create, edit, duplicate, delete, import, export.
-- [ ] Unsaved state is visible and survives level switching; discarding restores the stored state.
-- [ ] Conflicts, corrupt files and invalid documents are visible and never silently overwritten.
-- [ ] Saving is refused while validation reports errors.
-- [ ] Persistence uses `getDataFolder()` behind the existing port, with `localFileSystem` declared
+- [x] Halftone Studio is a functional screen, no longer a pending placeholder.
+- [x] The three levels operate on the same document; Basic cannot alter screening parameters.
+- [x] Profile management works: list, open, create, edit, duplicate, delete, import, export.
+- [x] Unsaved state is visible and survives level switching; discarding restores the stored state.
+- [x] Conflicts, corrupt files and invalid documents are visible and never silently overwritten.
+- [x] Saving is refused while validation reports errors.
+- [x] Persistence uses `getDataFolder()` behind the existing port, with `localFileSystem` declared
       in both manifests; storage failures are reported as storage errors.
-- [ ] Diagnostics render code, severity, localised message, path and details, and focus fields.
-- [ ] Channels render as independent inks with sample, name, kind, LPI, angle, shape and status.
-- [ ] Import and export round-trip through the canonical serialisation.
-- [ ] Photoshop 2021+ ranges are unchanged; both variants build; the profile area works without
+- [x] Diagnostics render code, severity, localised message, path and details, and focus fields.
+- [x] Channels render as independent inks with sample, name, kind, LPI, angle, shape and status.
+- [x] Import and export round-trip through the canonical serialisation.
+- [x] Photoshop 2021+ ranges are unchanged; both variants build; the profile area works without
       Imaging.
-- [ ] No simulated preview or simulated processing.
-- [ ] Tests, typecheck, lint, format, build, `git diff --check` and GGA pass.
-- [ ] Work is integrated on `origin/master` with a clean tree.
-- [ ] The scope inventory states the original enumeration is absent from the repository.
+- [x] No simulated preview or simulated processing.
+- [x] Tests, typecheck, lint, format, build, `git diff --check` and GGA pass.
+- [ ] Work is integrated on `origin/master` with a clean tree. (pending final push)
+- [x] The scope inventory states the original enumeration is absent from the repository.
 
 ## 4. Evidence
 
@@ -134,4 +134,13 @@ the evidence above, each with its source, and marks unknown provenance explicitl
 
 ## Completion
 
-See the closing entry below when the ticket is closed.
+Implemented and committed on `master`. Evidence:
+
+- Code: `src/modules/halftone-studio/{workspace.ts,profiles/}`, `src/ui/screens/halftone-studio/`,
+  `src/adapters/photoshop/{profileFileSystem.ts,profileTransfer.ts}`, both manifests.
+- Docs: `docs/halftone-studio.md`, `docs/product-scope-inventory.md`,
+  `docs/adr/0013-local-file-system-permission-for-profiles.md`, plus README, ROADMAP,
+  COMPATIBILITY, ARCHITECTURE, production profiles and `compatibility-uxp.md` §5.
+- Verification: `npm run check` exit 0, `npm run build` exit 0, `git diff --check` clean, GGA
+  passed on every commit. Host verification (panel load, close-and-reopen persistence, pickers)
+  remains pending because no Photoshop exists in this environment.

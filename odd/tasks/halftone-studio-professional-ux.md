@@ -70,18 +70,18 @@ document records the plan, the observable requirements and the log.
 
 | ID  | S#          | Route        | Status | Evidence                                         |
 | --- | ----------- | ------------ | ------ | ------------------------------------------------ |
-| T1  | S1, S2, S7  | inline       | todo   | `editing.ts` + tests; blank profile + updaters   |
-| T2  | S2, S5      | inline       | todo   | `workspace.ts` + tests; dirty/conflict/corrupt   |
-| T3  | S5, S8      | inline       | todo   | i18n keys + `issue-labels.ts` + tests            |
-| T4  | S3, S7      | inline       | todo   | manifests, `validation/manifest.ts`, tests       |
-| T5  | S3          | inline       | todo   | storage error in repository + adapter tests      |
-| T6  | S2, S3      | inline       | todo   | `profileTransfer.ts` + tests                     |
-| T7  | S1–S7       | inline       | todo   | workspace wired into `AppContext`                |
-| T8  | S1, S4–S6   | inline       | todo   | Halftone Studio screen, channels, diagnostics    |
-| T9  | S7          | inline       | todo   | shell wiring + module status + registry tests    |
-| T10 | S9          | inline       | todo   | `docs/product-scope-inventory.md`                |
-| T11 | S3, S6      | inline       | todo   | docs: halftone studio, compatibility, roadmap    |
-| T12 | S2, S7, S8  | inline       | todo   | full check, build, GGA, integration              |
+| T1  | S1, S2, S7  | inline       | done   | `editing.ts` + tests — `a0c8b7f`                  |
+| T2  | S2, S5      | inline       | done   | `workspace.ts` + tests — `12bb632`, `0286510`     |
+| T3  | S5, S8      | inline       | done   | i18n + `issue-labels.ts` — `bdc3652`             |
+| T4  | S3, S7      | inline       | done   | manifests + validator — `0e2be0e`                |
+| T5  | S3          | inline       | done   | storage error result — `ef70054`                 |
+| T6  | S2, S3      | inline       | done   | `profileTransfer.ts` + tests — `8eeffb3`         |
+| T7  | S1–S7       | inline       | done   | `AppContext` wiring — `6ce2080`                  |
+| T8  | S1, S4–S6   | inline       | done   | screen/parts/panels — `9726a19`…`1b68edc`        |
+| T9  | S7          | inline       | done   | shell + module status — `53598e6`, `4686c89`     |
+| T10 | S9          | inline       | done   | `docs/product-scope-inventory.md` — `cc3b4ae`    |
+| T11 | S3, S6      | inline       | done   | studio/compat docs — `e5c3bce`                   |
+| T12 | S2, S7, S8  | inline       | active | full check, build, GGA, integration              |
 
 ## Log
 
@@ -120,3 +120,21 @@ member and wraps the folder call in `Promise.resolve`.
 L4 (2026-11-28, limitation): no Photoshop host exists in this environment. Persistence is proven
 against fake file systems and the adapter's feature-detected module graph; the manual
 close-and-reopen verification inside Photoshop remains pending and is recorded in the ticket.
+
+L5 (2026-11-28, T8/T9): the screen is split into `parts.ts` (list, diagnostics, preview,
+transfer), `panels.ts` (Basic/Advanced, returning `PanelScope`), `production-panel.ts` and
+`HalftoneStudioScreen.ts`. Styling added to `theme.css` under the existing token system; the
+narrow layout collapses the two-column body to one column and lets toolbar buttons wrap. The
+screen subscribes through `onDispose`, not an `isConnected` check, because the element is
+attached after creation and the earlier check disposed it immediately. Evidence: `npm run check`
+exit 0 (750 passed, 5 skipped); `npm run build` exit 0; `git diff --check` clean. Commits
+`d6f571f`, `fe24462`, `c8de06b`, `9726a19`, `9d2bb4e`, `86a7f45`, `1c769fe`, `1b68edc`,
+`53598e6`, `4686c89`.
+
+L6 (2026-11-28, T10/T11): the original 15/20-item enumeration is absent from the repository and
+is declared so in `docs/product-scope-inventory.md`; the inventory reconstructs functions from
+documents, ADRs, modules and engines and separates documented from implemented. The permission
+decision moved to `docs/adr/0013-...` because `docs/DECISIONS.md` is the closed E0/E1 record;
+D6 is marked superseded. New: `docs/halftone-studio.md`. Updated README, ROADMAP, COMPATIBILITY,
+ARCHITECTURE, DOMAIN-MODEL, production-profiles and `compatibility-uxp.md` §5 to remove the
+now-false "no localFileSystem permission" claim. Commits `cc3b4ae`, `e5c3bce`.
