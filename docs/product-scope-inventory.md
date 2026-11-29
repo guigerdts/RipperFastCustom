@@ -25,7 +25,7 @@ What was searched:
 | `README.md` and its first version at `84ab060`                      | no numbered feature list; only an area table |
 | `docs/ROADMAP.md`, `docs/COMPATIBILITY.md`                          | staged plan, no 15/20 list                   |
 | `docs/DOMAIN-MODEL.md`, `GLOSSARY.md`                               | domain vocabulary and invariants, no list    |
-| `docs/ARCHITECTURE.md`, `docs/DECISIONS.md`, `docs/adr/0001`–`0014` | decisions, no list                           |
+| `docs/ARCHITECTURE.md`, `docs/DECISIONS.md`, `docs/adr/0001`–`0015` | decisions, no list                           |
 | `.scratch/halftone-engine/issues/01`–`16`                           | per-topic tickets, no list                   |
 | `src/modules/`, `src/engines/`                                      | contracts and kernels, no list               |
 | All 110 commits (`git rev-list --all`)                              | no matching enumeration by text search       |
@@ -94,13 +94,13 @@ Legend:
 
 ### 3.3 Engines (pure, host-free)
 
-| Engine       | Responsibility                                            | Evidence                                  | State                                            |
-| ------------ | --------------------------------------------------------- | ----------------------------------------- | ------------------------------------------------ |
-| `halftone`   | AM screening, geometry, separation, tonal chain, snapshot | `src/engines/halftone/`                   | Implemented (contract level)                     |
-| `color`      | RGB/CMYK/spot conversion, ink limits, total area coverage | `src/engines/color/`, `tests/unit/color/` | Implemented (engine level; device-space, no ICC) |
-| `morphology` | Erosion/dilate/open/close/thinning for separation cleanup | `src/engines/morphology/README.md`        | Documented                                       |
-| `graphics`   | Raster buffer primitives                                  | `src/engines/graphics/README.md`          | Documented                                       |
-| `export`     | Encoding into deliverable formats, no disk writes         | `src/engines/export/README.md`            | Documented                                       |
+| Engine       | Responsibility                                                       | Evidence                                            | State                                                              |
+| ------------ | -------------------------------------------------------------------- | --------------------------------------------------- | ------------------------------------------------------------------ |
+| `halftone`   | AM screening, geometry, separation, tonal chain, snapshot            | `src/engines/halftone/`                             | Implemented (contract level)                                       |
+| `color`      | RGB/CMYK/spot conversion, ink limits, total area coverage            | `src/engines/color/`, `tests/unit/color/`           | Implemented (engine level; device-space, no ICC)                   |
+| `morphology` | Erosion, dilation, outline and stroke expansion over coverage planes | `src/engines/morphology/`, `tests/unit/morphology/` | Implemented (engine level; discrete cells, no open/close/thinning) |
+| `graphics`   | Raster buffer primitives                                             | `src/engines/graphics/README.md`                    | Documented                                                         |
+| `export`     | Encoding into deliverable formats, no disk writes                    | `src/engines/export/README.md`                      | Documented                                                         |
 
 ### 3.4 Feature modules
 
@@ -137,7 +137,7 @@ A row marked **Documented** means a document or ADR names the function. It does 
 the plugin can perform it. In particular:
 
 - no engine consumes a Photoshop document yet (the Halftone Studio preview says so);
-- `morphology`, `graphics` and `export` are boundary READMEs with no kernels;
+- `graphics` and `export` are boundary READMEs with no kernels;
 - Serigrafía, DTF, Calibration Lab, Preflight and Production Manager render the explicit
   pending screen;
 - real persistence is proven against fake file systems only — the close-and-reopen check in

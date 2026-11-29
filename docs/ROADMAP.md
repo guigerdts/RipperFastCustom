@@ -50,6 +50,21 @@ converter; the color engine does not provide one.
 
 ---
 
+## Now — morphology engine (done in this repository)
+
+- [x] Erosion and dilation as discrete `min`/`max` lattice filters over coverage planes
+- [x] Morphological-gradient outline (binary boundary band or coverage range)
+- [x] Stroke expansion by a discrete disk of integer radius in cells
+- [x] Square, cross and disk kernels plus a canonical custom structuring element
+- [x] Explicit canvas boundary policy (`empty` / `full`) and stable diagnostics
+      (`docs/adr/0015`)
+
+Not in v1, by decision: open/close/thinning as named operations, skeletonisation, continuous
+polygon offsetting, sub-cell geometry and any unit conversion. All distances are cells; a
+caller converts millimetres or DPI itself.
+
+---
+
 ## Next — v0.2.0 host verification (blocking)
 
 Nothing below should be considered real until this step is executed on Windows.
@@ -76,8 +91,9 @@ Each engine lands with its own tests; none may import Photoshop.
 | `graphics`   | Raster primitives, masks, anti-aliasing               | `morphology` |
 | `export`     | Format writers, DPI metadata, naming conventions      | —            |
 
-`color` is implemented at engine level (see _Now — color engine_ above). The remaining four
-are still boundary READMEs with no kernels.
+`color` and `morphology` are implemented at engine level (see the _Now_ sections above);
+`halftone` is implemented at contract level with no raster kernel; `graphics` and `export` are
+still boundary READMEs with no kernels.
 
 ---
 
