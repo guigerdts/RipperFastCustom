@@ -5,9 +5,10 @@ The Halftone Studio is the first functional feature screen in the plugin. It man
 through three levels that all read and write the same `ProductionProfileDocument`.
 
 Status: **available**. The profile contract, storage and screen are implemented and covered by
-host-independent tests. Verification inside a real Photoshop is still pending; see
+host-independent tests. The profile round trip was verified on Photoshop 26.4.1; persistence
+across a panel close-and-reopen and the file pickers are still unverified. See
 [Verification status](#verification-status). Everything below is behaviour observed in this
-repository, not a claim about a running host.
+repository unless that section says otherwise.
 
 Code:
 
@@ -177,12 +178,22 @@ Verified in this environment (Linux, no Photoshop):
 - a fake file system for the repository and the UXP adapter's module graph;
 - `npm run check` and `npm run build` (both staged packages).
 
-**Pending — requires a real Photoshop host:**
+**Verified on Photoshop 26.4.1 (Windows, UXP 8.1.1)** — the claims are listed in
+`docs/COMPATIBILITY.md` §3:
 
-- loading `dist/` and confirming the panel renders;
+- the panel loads and renders in a docked panel;
+- profiles are read and written through the UXP storage adapter;
+- JSON import by text lands as a draft, both with a free id and with a taken id;
+- a taken id is reassigned (`profile-2`, `profile-3`, `profile-4`) and the draft then saves;
+- the stored profile survives the import unchanged;
+- the transfer panel closes after a successful import.
+
+**Still pending — requires a real Photoshop host:**
+
 - creating a profile, closing the panel, reopening it and confirming the profile is still there
   (the close-and-reopen check for real `getDataFolder()` persistence);
-- the file pickers on each supported host.
+- the file pickers on each supported host;
+- any host other than 26.4.1.
 
-No persistence claim in this document rests on a real host yet; it rests on fakes and the
-adapter's feature detection, which is stated here on purpose.
+The persistence claims above rest on a real host for read and write, and on fakes for the
+close-and-reopen reload, which is stated here on purpose.

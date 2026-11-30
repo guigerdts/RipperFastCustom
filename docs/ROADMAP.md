@@ -33,6 +33,9 @@ kernels, then the features that consume them.
 Remaining host work for this area is recorded under _Next_ below: the close-and-reopen check of
 real persistence, and the file pickers, can only be run inside Photoshop.
 
+Validated on Photoshop 26.4.1: the profile round trip (import with a free id, import with a taken
+id, save, and the stored profile surviving) — the exact claims are in `docs/COMPATIBILITY.md` §3.
+
 ---
 
 ## Now — color engine (done in this repository)
@@ -69,11 +72,15 @@ caller converts millimetres or DPI itself.
 
 Nothing below should be considered real until this step is executed on Windows.
 
-- [ ] Load `dist/` in Photoshop 22.0+ via UXP Developer Tool
+Photoshop **26.4.1** (UXP 8.1.1) has run a build containing `a9566f5`, which proves the panel
+loads, renders, and reads and writes profiles through the UXP adapter. The checks below stay open
+because each one names a range or an action that has not been performed yet.
+
+- [ ] Load `dist/` in Photoshop 22.0+ via UXP Developer Tool — 26.4.1 loads; 22.x–25.x untested
 - [ ] Un-skip `tests/integration/photoshop-host.integration.test.ts` and run it
 - [ ] Verify Dashboard shows real document width/height/resolution
 - [ ] Verify language switch inside Photoshop
-- [ ] Record the verified Photoshop + UXP versions in `docs/COMPATIBILITY.md` §4
+- [x] Record the verified Photoshop + UXP versions in `docs/COMPATIBILITY.md` §4 — 26.4.1 / UXP 8.1.1
 - [ ] Create a profile in Halftone Studio, close the panel, reopen it, confirm it persisted
 - [ ] Confirm the profile import/export pickers on 22.0–24.3 and 24.4+
 

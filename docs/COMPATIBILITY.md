@@ -67,22 +67,38 @@ capability detection is done by feature presence (see `docs/ARCHITECTURE.md` §2
 | Profile storage and pickers against fakes                   | `tests/unit/adapters/profileFileSystem.test.ts`, `profileTransfer.test.ts` |
 | Build produces an installable `dist/`                       | `npm run build` → IIFE bundle + inlined theme + manifest                   |
 
-### Pending — requires real Photoshop on Windows/macOS
+### Verified in Photoshop 26.4.1 (Windows, UXP 8.1.1)
+
+Reported by the operator after exercising the Halftone Studio profile round trip on a build that
+contains `a9566f5`. Only these claims are proven. Anything absent from this table is still an
+expectation, not a measurement.
+
+| Verified claim                                               | Evidence                                                                 |
+| ------------------------------------------------------------ | ------------------------------------------------------------------------ |
+| The panel loads and renders inside the Photoshop UXP runtime | The Halftone Studio screen was operated in a docked panel (380 × 720)    |
+| `require('uxp')` resolves against the real host              | The real host read and wrote profiles through the UXP storage adapter    |
+| Profile JSON import by text lands as an unsaved draft        | Imported an exported profile with a free id, then again with a taken id  |
+| A colliding import id is reassigned to a free one            | `profile-2`, `profile-3`, `profile-4` on repeated imports of `profile-1` |
+| An imported profile saves                                    | Every reassigned draft reached `Guardado`                                |
+| The stored profile survives an import                        | `profile-1` stayed listed and unchanged after the imports                |
+| The transfer panel closes after a successful import          | It closed after both the free-id and the colliding-id import             |
+
+### Still pending — requires a real Photoshop host
 
 These are **declared as skipped tests**, not as passing ones:
 `tests/integration/photoshop-host.integration.test.ts` (`describe.skip`, 4 cases).
 
-| Pending item                                              | Why it cannot run here                                     |
-| --------------------------------------------------------- | ---------------------------------------------------------- |
-| Loading `dist/` through UXP Developer Tool                | UXP Developer Tool is a desktop app; no Linux build exists |
-| Real `require('uxp')` / `require('photoshop')` resolution | Both are injected by the Photoshop host                    |
-| Panel rendering inside Photoshop's UXP runtime            | Requires Photoshop                                         |
-| Reading a real active document's width/height/resolution  | Requires an open document in Photoshop                     |
-| `executeAsModal` availability on API v1                   | Requires the Photoshop DOM                                 |
-| Photoshop 22.0.0 specifically                             | Oldest supported host; not installed                       |
-| Newest Photoshop (2025/2026) with API v1 rollback         | Not installed                                              |
-| Profile persisted to `getDataFolder()` and reloaded       | Requires a real host; proven with fakes only here          |
-| Profile import/export pickers                             | Require the UXP file pickers                               |
+| Pending item                                              | Status                                                                |
+| --------------------------------------------------------- | --------------------------------------------------------------------- |
+| Loading `dist/` through UXP Developer Tool                | A build containing `a9566f5` loaded on 26.4.1; load path not recorded |
+| Real `require('uxp')` / `require('photoshop')` resolution | `uxp` proven on 26.4.1; the `photoshop` DOM is still unproven         |
+| Panel rendering inside Photoshop's UXP runtime            | Proven on 26.4.1 (see above)                                          |
+| Reading a real active document's width/height/resolution  | Requires an open document and a recorded read-out                     |
+| `executeAsModal` availability on API v1                   | Requires the Photoshop DOM                                            |
+| Photoshop 22.0.0 specifically                             | Oldest supported host; not installed                                  |
+| Newest Photoshop (2025/2026) with API v1 rollback         | 26.4.1 loads; 25.x–26.3 untested                                      |
+| Profile persisted to `getDataFolder()` and reloaded       | Read and write proven on 26.4.1; close-and-reopen reload still open   |
+| Profile import/export pickers                             | Text import/export proven; the UXP file pickers still untested        |
 
 ### Environment limitations on this machine
 
@@ -96,12 +112,15 @@ These are **declared as skipped tests**, not as passing ones:
 
 ## 4. Version support matrix (planned verification)
 
-| Photoshop     | UXP runtime | API v1            | Expected result          | Status                  |
-| ------------- | ----------- | ----------------- | ------------------------ | ----------------------- |
-| 22.0.0 – 22.x | uxp-5.x     | yes               | loads, full v1 DOM       | pending                 |
-| 23.x – 24.x   | uxp-5.x/6.x | yes               | loads                    | pending                 |
-| 25.x – 26.x   | uxp-6.x/7.x | yes (v1 retained) | loads                    | pending                 |
-| < 22.0.0      | —           | —                 | rejected by `minVersion` | pending (manifest gate) |
+| Photoshop     | UXP runtime | API v1            | Expected result          | Status                             |
+| ------------- | ----------- | ----------------- | ------------------------ | ---------------------------------- |
+| 22.0.0 – 22.x | uxp-5.x     | yes               | loads, full v1 DOM       | pending                            |
+| 23.x – 24.x   | uxp-5.x/6.x | yes               | loads                    | pending                            |
+| 25.x – 26.x   | uxp-8.x     | yes (v1 retained) | loads                    | 26.4.1 verified (§3); rest pending |
+| < 22.0.0      | —           | —                 | rejected by `minVersion` | pending (manifest gate)            |
+
+Only Photoshop **26.4.1** with UXP **8.1.1** has been exercised; every other cell in this table
+is still an expectation. In particular, no 22.x, 23.x, 24.x or 25.x host has run this build.
 
 ---
 
