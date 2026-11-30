@@ -116,6 +116,75 @@ describe('Halftone Studio screen', () => {
     expect(root.textContent).not.toContain('Sin guardar');
   });
 
+  it('renders each stored profile as a name, an id and a separate status line', async () => {
+    const { root } = mount();
+    await flush();
+
+    click(root, '#rfc-profile-new');
+    await flush();
+    click(root, '#rfc-profile-save');
+    await flush();
+
+    const row = root.querySelector<HTMLElement>('.rfc-profile');
+    expect(row).not.toBeNull();
+    // A native <button> in UXP renders text content only, which collapsed the
+    // three fields into one clipped line ("Prueba1profile-1Guar…").
+    expect(row?.tagName).toBe('DIV');
+    expect(row?.getAttribute('role')).toBe('button');
+    expect(row?.getAttribute('tabindex')).toBe('0');
+
+    const fields = [...(row?.children ?? [])].map((child) => child.className);
+    expect(fields).toEqual(['rfc-profile__name', 'rfc-profile__id', 'rfc-profile__status']);
+
+    const id = row?.getAttribute('data-profile');
+    expect(id).not.toBeNull();
+    expect(row?.querySelector('.rfc-profile__name')?.textContent).not.toBe('');
+    expect(row?.querySelector('.rfc-profile__id')?.textContent).toBe(id);
+    expect(row?.querySelector('.rfc-profile__status')?.textContent).toBe('Guardado');
+  });
+
+  it('labels every stored profile as saved and selects it from a click or the keyboard', async () => {
+    const { root } = mount();
+    await flush();
+
+    for (const name of ['Primero', 'Segundo']) {
+      click(root, '#rfc-profile-new');
+      await flush();
+      commitText(root, '#profile-name', name);
+      await flush();
+      click(root, '#rfc-profile-save');
+      await flush();
+    }
+
+    const rows = [...root.querySelectorAll<HTMLElement>('.rfc-profile')];
+    expect(rows).toHaveLength(2);
+    expect(rows.map((row) => row.querySelector('.rfc-profile__status')?.textContent)).toEqual([
+      'Guardado',
+      'Guardado',
+    ]);
+
+    // The list re-renders on selection, so each assertion re-reads the DOM.
+    rows[0]?.click();
+    await flush();
+    expect(
+      root.querySelectorAll('.rfc-profile')[0]?.classList.contains('rfc-profile--active'),
+    ).toBe(true);
+    expect(
+      root.querySelectorAll('.rfc-profile')[1]?.classList.contains('rfc-profile--active'),
+    ).toBe(false);
+
+    root
+      .querySelectorAll<HTMLElement>('.rfc-profile')[1]
+      ?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    await flush();
+    expect(
+      root.querySelectorAll('.rfc-profile')[1]?.classList.contains('rfc-profile--active'),
+    ).toBe(true);
+    expect(
+      root.querySelectorAll('.rfc-profile')[0]?.classList.contains('rfc-profile--active'),
+    ).toBe(false);
+  });
+
   it('refuses to save a profile that reports an error and keeps it a draft', async () => {
     const { root } = mount();
     await flush();

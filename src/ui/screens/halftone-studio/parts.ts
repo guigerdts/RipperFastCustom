@@ -16,7 +16,7 @@ import type {
 } from '../../../modules/halftone-studio/workspace';
 import type { ProfileTransfer } from '../../../adapters/photoshop/profileTransfer';
 import { Badge, Button, EmptyState, type BadgeTone } from '../../components';
-import { el } from '../../dom';
+import { el, type Child } from '../../dom';
 
 export const LEVEL_KEYS: Readonly<Record<HalftoneLevel, TranslationKey>> = {
   basic: 'halftone.levels.basic',
@@ -104,6 +104,42 @@ export function LevelTabs(
   return el('div', { className: 'rfc-tabs', attrs: { role: 'tablist' } }, tabs);
 }
 
+/**
+ * Status cell of a profile row. A block wrapper keeps the badge on its own line
+ * and clear of the name and id; the badge itself stays inline.
+ */
+function profileStatus(badge: HTMLElement | null): HTMLElement {
+  return el('div', { className: 'rfc-profile__status' }, [badge]);
+}
+
+/**
+ * A selectable profile row.
+ *
+ * Deliberately a `div` and not a native `<button>`: in UXP the button did not
+ * lay these children out as separate boxes and rendered them as one clipped text
+ * run ("Prueba1profile-1Guar…"). A `div` keeps each field its own element, which
+ * is what gives the row its hierarchy. `role` and `tabindex` plus the key
+ * handler preserve the button behaviour for keyboard and assistive use.
+ */
+function profileRow(
+  className: string,
+  attrs: Readonly<Record<string, string>>,
+  children: readonly Child[],
+  onSelect: () => void,
+): HTMLElement {
+  const row = el(
+    'div',
+    { className, attrs: { ...attrs, role: 'button', tabindex: '0' }, onClick: onSelect },
+    children,
+  );
+  row.addEventListener('keydown', (event) => {
+    if (event.key !== 'Enter' && event.key !== ' ') return;
+    event.preventDefault();
+    onSelect();
+  });
+  return row;
+}
+
 export function ProfileList(
   i18n: I18nService,
   state: HalftoneWorkspaceState,
@@ -116,7 +152,7 @@ export function ProfileList(
       el('div', { className: 'rfc-profile rfc-profile--draft' }, [
         el('span', { className: 'rfc-profile__name', text: state.draft.metadata.name }),
         el('span', { className: 'rfc-profile__id', text: state.draft.id }),
-        Badge(i18n.t('halftone.list.unsaved'), 'warn'),
+        profileStatus(Badge(i18n.t('halftone.list.unsaved'), 'warn')),
       ]),
     );
   }
@@ -125,35 +161,29 @@ export function ProfileList(
     if (state.isNew && document.id === state.draft?.id) continue;
     const active = document.id === state.selectedId;
     items.push(
-      el(
-        'button',
-        {
-          className: `rfc-profile${active ? ' rfc-profile--active' : ''}`,
-          attrs: { type: 'button', 'data-profile': document.id },
-          onClick: () => onSelect(document.id),
-        },
+      profileRow(
+        `rfc-profile${active ? ' rfc-profile--active' : ''}`,
+        { 'data-profile': document.id },
         [
           el('span', { className: 'rfc-profile__name', text: document.metadata.name }),
           el('span', { className: 'rfc-profile__id', text: document.id }),
-          active ? Badge(i18n.t('halftone.clean'), 'ok') : null,
+          profileStatus(Badge(i18n.t('halftone.clean'), 'ok')),
         ],
+        () => onSelect(document.id),
       ),
     );
   }
 
   for (const problem of state.listing.problems) {
     items.push(
-      el(
-        'button',
-        {
-          className: 'rfc-profile rfc-profile--problem',
-          attrs: { type: 'button', 'data-problem': problem.id },
-          onClick: () => onSelect(problem.id),
-        },
+      profileRow(
+        'rfc-profile rfc-profile--problem',
+        { 'data-problem': problem.id },
         [
           el('span', { className: 'rfc-profile__name', text: problem.id }),
-          Badge(i18n.t('halftone.list.problemBadge'), 'danger'),
+          profileStatus(Badge(i18n.t('halftone.list.problemBadge'), 'danger')),
         ],
+        () => onSelect(problem.id),
       ),
     );
   }

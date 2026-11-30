@@ -667,18 +667,25 @@ textarea.rfc-input {
 }
 
 .rfc-profile {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
+  /* The row is a div, not a native button: in UXP the button rendered the name,
+     id and status as one clipped text run instead of separate boxes. */
+  display: block;
   width: 100%;
   padding: var(--rfc-space-2);
   border: 1px solid var(--rfc-border);
   border-radius: var(--rfc-radius-sm);
   background: var(--rfc-bg-sunken);
   color: var(--rfc-text);
-  font: inherit;
+  font-family: var(--rfc-font);
+  font-size: 12px;
+  line-height: 1.5;
   text-align: left;
   cursor: pointer;
+}
+
+.rfc-profile:focus-visible {
+  outline: 2px solid var(--rfc-accent);
+  outline-offset: -2px;
 }
 
 .rfc-profile:hover {
@@ -694,20 +701,32 @@ textarea.rfc-input {
   border-color: var(--rfc-danger);
 }
 
+/* Each field is its own block, so the row stacks without depending on flex,
+   wrap, gap or flex-basis, none of which UXP honoured here. */
+.rfc-profile__name,
+.rfc-profile__id,
+.rfc-profile__status {
+  display: block;
+  width: 100%;
+  text-align: left;
+}
+
 .rfc-profile__name {
-  flex: 1 1 auto;
-  min-width: 0;
   font-weight: 600;
   overflow-wrap: anywhere;
 }
 
 .rfc-profile__id {
-  flex: 0 0 100%;
   margin-top: 2px;
   font-family: var(--rfc-font-mono);
   font-size: 10px;
+  line-height: 1.4;
   color: var(--rfc-text-faint);
   overflow-wrap: anywhere;
+}
+
+.rfc-profile__status {
+  margin-top: var(--rfc-space-1);
 }
 
 /* ---------- Channels ---------- */
