@@ -171,6 +171,8 @@ export const es = {
   'halftone.notice.deleted': 'Perfil eliminado: {id}.',
   'halftone.notice.discarded': 'Cambios descartados.',
   'halftone.notice.imported': 'Perfil importado como borrador sin guardar.',
+  'halftone.notice.imported_renamed':
+    'Perfil importado como borrador con el identificador {id}: {taken} ya existe.',
   'halftone.notice.conflict':
     'Ya existe un perfil con el identificador {id}. Cambia el identificador o elige otro.',
   'halftone.notice.not_found': 'No se encontró el perfil {id}.',

@@ -167,5 +167,7 @@ sections, no marketing copy, no decorative gradients — dense production UI wit
 feedback.
 
 Unsaved edits are staged in the form; nothing is written until the document validates without
-errors, and a save through the repository reports `conflict` instead of overwriting. The screen
-never re-validates: it renders the `ProfileIssue[]` this contract produces.
+errors, and a save through the repository reports `conflict` instead of overwriting. An import that
+carries an id already in storage is reassigned to a free one and lands as a draft, so importing the
+same file twice produces two profiles instead of a refusal. The screen never re-validates: it
+renders the `ProfileIssue[]` this contract produces.

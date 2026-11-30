@@ -38,20 +38,23 @@ level an operator uses when the job is already defined.
 
 ## 2. Profile management
 
-| Action    | Behaviour                                                                                            |
-| --------- | ---------------------------------------------------------------------------------------------------- |
-| List      | Every stored profile plus every unreadable file, which stays visible as a problem                    |
-| Open      | Refused while the current draft is dirty; the operator saves or discards first                       |
-| Create    | Starts from a minimal valid blank document; the id is suggested and editable until saved             |
-| Edit      | Applies immutable document updaters; nothing is written until Save                                   |
-| Duplicate | Copies the stored document under a free id, never overwriting                                        |
-| Delete    | Two-step inline confirmation; refused while the draft is dirty                                       |
-| Import    | Parses JSON and lands it as an **unsaved draft**, so the operator reviews before anything is written |
-| Export    | Canonical serialisation, shown in a text area and offered to the host file picker                    |
+| Action    | Behaviour                                                                                                                |
+| --------- | ------------------------------------------------------------------------------------------------------------------------ |
+| List      | Every stored profile plus every unreadable file, which stays visible as a problem                                        |
+| Open      | Refused while the current draft is dirty; the operator saves or discards first                                           |
+| Create    | Starts from a minimal valid blank document; the id is suggested and editable until saved                                 |
+| Edit      | Applies immutable document updaters; nothing is written until Save                                                       |
+| Duplicate | Copies the stored document under a free id, never overwriting                                                            |
+| Delete    | Two-step inline confirmation; refused while the draft is dirty                                                           |
+| Import    | Parses JSON and lands it as an **unsaved draft**; a stored id is reassigned to a free one, so an import never overwrites |
+| Export    | Canonical serialisation, shown in a text area and offered to the host file picker                                        |
 
 Safeguards that are enforced in the workspace, not in the screen:
 
-- **No silent overwrite.** A taken id returns `conflict`; the stored file is untouched.
+- **No silent overwrite.** A taken id returns `conflict` on save; the stored file is untouched. An
+  import that arrives with a stored id is reassigned to a free one before it lands as a draft, and
+  the reassignment is reported with both ids, so the imported document keeps every field except its
+  identity.
 - **No save with errors.** `save()` refuses while `hasProfileErrors(issues)` is true.
 - **Dirty state is derived**, by comparing the canonical serialisation of the draft with the
   stored document. Reverting an edit clears the flag; no clock or counter is involved.

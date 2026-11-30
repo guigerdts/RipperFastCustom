@@ -198,17 +198,20 @@ describe('saving', () => {
     expect(stored.ok && stored.value.channels).toHaveLength(4);
   });
 
-  it('reports a taken id as a conflict instead of overwriting', async () => {
+  it('reports a conflict instead of overwriting when a draft id is already stored', async () => {
     const repository = storing(validProfile());
     const ws = workspace(repository);
     await ws.refresh();
-    ws.importJson(serializeProfileDocument(validProfile()));
+    ws.newProfile();
+    ws.draft((document) => withIdentity(document, { id: 'screen-print-cmyk' }));
 
     await ws.save();
 
     expect(ws.getState().notice?.code).toBe('conflict');
     expect(ws.getState().isNew).toBe(true);
     expect(ws.getState().dirty).toBe(true);
+    const original = await repository.get('screen-print-cmyk');
+    expect(original.ok && original.value.id).toBe('screen-print-cmyk');
   });
 
   it('reports a storage failure instead of claiming the save succeeded', async () => {
@@ -321,6 +324,88 @@ describe('creating, duplicating, removing and importing', () => {
     expect(state.stored).toBeNull();
     expect(state.notice?.code).toBe('imported');
     expect(ws.exportJson()).toBe(text);
+  });
+
+  it('reassigns a taken id on import instead of overwriting the stored profile', async () => {
+    const repository = storing(validProfile());
+    const ws = workspace(repository);
+    await ws.refresh();
+
+    ws.importJson(serializeProfileDocument(validProfile()));
+
+    const imported = ws.getState();
+    const id = imported.draft?.id;
+    expect(imported.isNew).toBe(true);
+    expect(id).not.toBe('screen-print-cmyk');
+    expect(imported.notice?.code).toBe('imported_renamed');
+    expect(imported.notice?.params).toEqual({ id, taken: 'screen-print-cmyk' });
+
+    await ws.save();
+
+    expect(ws.getState().notice?.code).toBe('saved');
+    expect(ws.getState().isNew).toBe(false);
+    expect(ws.getState().stored?.id).toBe(id);
+    const original = await repository.get('screen-print-cmyk');
+    expect(original.ok && serializeProfileDocument(original.value)).toBe(
+      serializeProfileDocument(validProfile()),
+    );
+  });
+
+  it('keeps every imported field when the id is reassigned', async () => {
+    const ws = workspace(storing(validProfile()));
+    await ws.refresh();
+    const source = validProfile();
+    const imported = validProfile({
+      metadata: { ...source.metadata, name: 'Cliente Norte', description: 'Serigrafía textil' },
+    });
+
+    ws.importJson(serializeProfileDocument(imported));
+
+    const draft = ws.getState().draft;
+    expect(draft).not.toBeNull();
+    expect(draft === null ? null : { ...draft, id: imported.id }).toEqual(imported);
+  });
+
+  it('gives each of several imports of the same file a distinct id', async () => {
+    const repository = storing(validProfile());
+    const ws = workspace(repository);
+    await ws.refresh();
+    const text = serializeProfileDocument(validProfile());
+    const ids: string[] = [];
+
+    for (let index = 0; index < 3; index += 1) {
+      ws.importJson(text);
+      const state = ws.getState();
+      expect(state.notice?.code).toBe('imported_renamed');
+      ids.push(state.draft?.id ?? '');
+      await ws.save();
+      expect(ws.getState().notice?.code).toBe('saved');
+    }
+
+    expect(new Set(ids).size).toBe(3);
+    expect(ids).not.toContain('screen-print-cmyk');
+    const listed = (await repository.list()).documents.map((document) => document.id);
+    expect(listed).toHaveLength(4);
+    expect(new Set(listed).size).toBe(4);
+    expect(listed).toContain('screen-print-cmyk');
+  });
+
+  it('reassigns an id already occupied by a file that cannot be read', async () => {
+    const repository = repositoryWith({
+      'screen-print-cmyk.json': serializeProfileDocument(validProfile()),
+      'broken.json': '{',
+    });
+    const ws = workspace(repository);
+    await ws.refresh();
+
+    ws.importJson(serializeProfileDocument(validProfile({ id: 'broken' })));
+
+    expect(ws.getState().draft?.id).not.toBe('broken');
+    expect(ws.getState().notice?.code).toBe('imported_renamed');
+
+    await ws.save();
+
+    expect(ws.getState().notice?.code).toBe('saved');
   });
 
   it('adds a channel to the draft and recomputes its issues', async () => {

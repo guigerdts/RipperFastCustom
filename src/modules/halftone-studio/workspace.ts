@@ -11,8 +11,9 @@
  * - Dirty state compares canonical serialisations, so reverting an edit clears
  *   it and nothing depends on wall-clock time.
  * - Switching away from a dirty draft is refused instead of discarding it.
- * - A taken id is a conflict, never an overwrite; an imported profile keeps its
- *   id and lands as an unsaved draft.
+ * - A taken id is never overwritten: a save reports `conflict`, and an import
+ *   that arrives with a stored id is reassigned to a free one and lands as an
+ *   unsaved draft.
  * - Stored files that fail to parse stay in the listing and are reported when
  *   opened, instead of pretending to be profiles.
  */
@@ -39,6 +40,7 @@ export type WorkspaceNoticeCode =
   | 'deleted'
   | 'discarded'
   | 'imported'
+  | 'imported_renamed'
   | 'conflict'
   | 'not_found'
   | 'invalid'
@@ -79,7 +81,14 @@ export interface HalftoneWorkspace {
   select(id: string | null): Promise<void>;
   /** Applies an immutable updater to the draft. Ignored when there is no draft. */
   draft(updater: (document: ProductionProfileDocument) => ProductionProfileDocument): void;
-  /** Replaces the draft wholesale, for example after an import. */
+  /**
+   * Replaces the draft wholesale, for example after an import.
+   *
+   * A stored id is never reused: when the incoming id is already occupied in
+   * storage — by a readable profile or by a file that failed to parse — it is
+   * replaced by the next free one, so an import can never overwrite a stored
+   * profile. Everything else in the document is preserved as received.
+   */
   setDraft(document: ProductionProfileDocument): void;
   newProfile(): void;
   duplicate(): Promise<void>;
@@ -251,12 +260,21 @@ export function createHalftoneWorkspace(
   }
 
   function setDraft(document: ProductionProfileDocument): void {
+    const taken = [
+      ...state.listing.documents.map((stored) => stored.id),
+      ...state.listing.problems.map((problem) => problem.id),
+    ];
+    const collision = taken.includes(document.id);
+    const imported = collision ? { ...document, id: nextProfileId(taken) } : document;
+
     commit({
-      selectedId: document.id,
-      draft: document,
+      selectedId: imported.id,
+      draft: imported,
       stored: null,
       isNew: true,
-      notice: notice('info', 'imported'),
+      notice: collision
+        ? notice('warn', 'imported_renamed', { id: imported.id, taken: document.id })
+        : notice('info', 'imported'),
       pendingIssues: [],
     });
   }

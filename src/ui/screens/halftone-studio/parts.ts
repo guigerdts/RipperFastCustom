@@ -31,6 +31,7 @@ const NOTICE_KEYS: Readonly<Record<WorkspaceNoticeCode, TranslationKey>> = {
   deleted: 'halftone.notice.deleted',
   discarded: 'halftone.notice.discarded',
   imported: 'halftone.notice.imported',
+  imported_renamed: 'halftone.notice.imported_renamed',
   conflict: 'halftone.notice.conflict',
   not_found: 'halftone.notice.not_found',
   invalid: 'halftone.notice.invalid',

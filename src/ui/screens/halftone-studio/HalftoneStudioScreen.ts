@@ -195,6 +195,16 @@ export function HalftoneStudioScreen(context: AppContext): HTMLElement {
     return el('div', { className: 'rfc-toolbar' }, buttons);
   }
 
+  /**
+   * An import lands as a draft under one of two codes: `imported` when the id
+   * was free, `imported_renamed` when it collided with a stored profile and was
+   * reassigned. Both mean the transfer panel did its job and can close.
+   */
+  function importLanded(): boolean {
+    const code = profiles.getState().notice?.code;
+    return code === 'imported' || code === 'imported_renamed';
+  }
+
   function transferSection(): HTMLElement | null {
     if (transferMode === null) return null;
 
@@ -204,7 +214,7 @@ export function HalftoneStudioScreen(context: AppContext): HTMLElement {
       },
       onLoad: () => {
         profiles.importJson(transferText);
-        if (profiles.getState().notice?.code === 'imported') {
+        if (importLanded()) {
           transferMode = null;
           transferText = '';
         }
@@ -215,7 +225,7 @@ export function HalftoneStudioScreen(context: AppContext): HTMLElement {
         void profileTransfer.load().then((result) => {
           if (result.ok) {
             profiles.importJson(result.value.text);
-            if (profiles.getState().notice?.code === 'imported') transferMode = null;
+            if (importLanded()) transferMode = null;
             transferNotice = null;
           } else if (result.reason === 'unavailable') {
             transferNotice = { tone: 'danger', text: i18n.t('halftone.transfer.unavailable') };

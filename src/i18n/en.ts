@@ -168,6 +168,8 @@ export const en: Record<TranslationKey, string> = {
   'halftone.notice.deleted': 'Profile deleted: {id}.',
   'halftone.notice.discarded': 'Changes discarded.',
   'halftone.notice.imported': 'Profile imported as an unsaved draft.',
+  'halftone.notice.imported_renamed':
+    'Profile imported as an unsaved draft under the id {id}: {taken} already exists.',
   'halftone.notice.conflict':
     'A profile with the identifier {id} already exists. Change the identifier or pick another one.',
   'halftone.notice.not_found': 'Profile {id} was not found.',

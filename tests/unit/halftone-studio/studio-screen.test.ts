@@ -244,6 +244,36 @@ describe('Halftone Studio screen', () => {
     expect(root.querySelector('#rfc-transfer-text')).toBeNull();
   });
 
+  it('closes the transfer panel and reports the new id when an import collides with a stored profile', async () => {
+    const { root } = mount();
+    await flush();
+
+    // Store a profile, then export it: the exported text is exactly what the
+    // operator re-imports in the reported scenario.
+    click(root, '#rfc-profile-new');
+    await flush();
+    click(root, '#rfc-profile-save');
+    await flush();
+    expect(root.textContent).toContain('Perfil guardado');
+
+    click(root, '#rfc-profile-export');
+    await flush();
+    const exported = root.querySelector<HTMLTextAreaElement>('#rfc-transfer-text')?.value ?? '';
+    expect(exported).toContain('"profile-1"');
+    click(root, '.rfc-transfer .rfc-card__head button');
+    await flush();
+
+    click(root, '#rfc-profile-import');
+    await flush();
+    commitText(root, '#rfc-transfer-text', exported);
+    click(root, '.rfc-transfer__actions button');
+    await flush();
+
+    expect(root.textContent).toContain('profile-1 ya existe');
+    expect(root.textContent).toContain('Sin guardar');
+    expect(root.querySelector('#rfc-transfer-text')).toBeNull();
+  });
+
   it('requires an explicit confirmation before deleting a stored profile', async () => {
     const { root } = mount();
     await flush();
