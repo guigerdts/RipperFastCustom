@@ -445,12 +445,19 @@ body {
 
 .rfc-input {
   width: 100%;
-  padding: var(--rfc-space-2);
+  /* UXP does not support the `font` shorthand, so the metrics are declared as
+     longhands. Without them the control keeps the host default metrics and the
+     vertical padding eats the content box, clipping the text. */
+  min-height: 32px;
+  padding: var(--rfc-space-1) var(--rfc-space-2);
   border: 1px solid var(--rfc-border-strong);
   border-radius: var(--rfc-radius-sm);
   background: var(--rfc-bg-sunken);
   color: var(--rfc-text);
-  font: inherit;
+  font-family: var(--rfc-font);
+  font-size: 12px;
+  line-height: 1.5;
+  box-sizing: border-box;
 }
 
 .rfc-input:focus-visible {
@@ -466,6 +473,13 @@ body {
 .rfc-input--invalid {
   border-color: var(--rfc-danger);
   outline-color: var(--rfc-danger);
+}
+
+/* UXP ignores the `rows` attribute, so a multi-line field gets no height from
+   the markup and must declare one. Kept above `.rfc-transfer__text` in
+   specificity terms: that rule raises its own selector to keep 120px. */
+textarea.rfc-input {
+  min-height: 72px;
 }
 
 .rfc-field__hint {
@@ -840,7 +854,9 @@ body {
 
 /* ---------- Transfer ---------- */
 
-.rfc-transfer__text {
+/* Type selector keeps this more specific than `textarea.rfc-input`, so the
+   transfer panel keeps its taller editor. */
+textarea.rfc-transfer__text {
   min-height: 120px;
   resize: vertical;
 }

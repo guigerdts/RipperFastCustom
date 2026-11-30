@@ -70,6 +70,24 @@ describe('Halftone Studio screen', () => {
     expect(root.textContent).toContain('Sin guardar');
   });
 
+  it('renders the identity controls as form controls styled by the shared input rule', async () => {
+    const { root } = mount();
+    await flush();
+
+    click(root, '#rfc-profile-new');
+    await flush();
+
+    const name = root.querySelector('#profile-name');
+    const description = root.querySelector('#profile-description');
+
+    expect(name?.tagName).toBe('INPUT');
+    expect(description?.tagName).toBe('TEXTAREA');
+    expect(name?.classList.contains('rfc-input')).toBe(true);
+    expect(description?.classList.contains('rfc-input')).toBe(true);
+    // UXP ignores `rows`; the height comes from the stylesheet instead.
+    expect(description?.getAttribute('rows')).toBe('3');
+  });
+
   it('discards a new draft and returns to the empty state', async () => {
     const { root } = mount();
     await flush();
