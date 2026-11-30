@@ -5,8 +5,9 @@ The Halftone Studio is the first functional feature screen in the plugin. It man
 through three levels that all read and write the same `ProductionProfileDocument`.
 
 Status: **available**. The profile contract, storage and screen are implemented and covered by
-host-independent tests. The profile round trip was verified on Photoshop 26.4.1; persistence
-across a panel close-and-reopen and the file pickers are still unverified. See
+host-independent tests. The profile round trip was verified on Photoshop 26.4.1, including
+persistence across a panel close-and-reopen and export through the file picker; only the import
+picker and the deferred legacy range are unverified. See
 [Verification status](#verification-status). Everything below is behaviour observed in this
 repository unless that section says otherwise.
 
@@ -186,14 +187,15 @@ Verified in this environment (Linux, no Photoshop):
 - JSON import by text lands as a draft, both with a free id and with a taken id;
 - a taken id is reassigned (`profile-2`, `profile-3`, `profile-4`) and the draft then saves;
 - the stored profile survives the import unchanged;
-- the transfer panel closes after a successful import.
+- the transfer panel closes after a successful import;
+- a stored profile is still listed after closing and reopening the panel;
+- a profile is exported through the UXP file picker.
 
 **Still pending — requires a real Photoshop host:**
 
-- creating a profile, closing the panel, reopening it and confirming the profile is still there
-  (the close-and-reopen check for real `getDataFolder()` persistence);
-- the file pickers on each supported host;
+- importing through the UXP file picker (import was verified by pasted JSON);
+- the legacy build on 22.0–24.3, which is deferred by decision;
 - any host other than 26.4.1.
 
-The persistence claims above rest on a real host for read and write, and on fakes for the
-close-and-reopen reload, which is stated here on purpose.
+Persistence is now host-proven for read, write and the close-and-reopen reload. The import picker
+is the only adapter path in this screen without host evidence.

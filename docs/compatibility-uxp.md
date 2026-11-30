@@ -301,7 +301,8 @@ This repository's CI runs no Photoshop. The following are implemented and
 covered by contract tests with a fake host, but are **not** validated against a
 real application, and must not be reported as such:
 
-1. `apiVersion` 1 and 2 load behaviour on 22.0 / 22.5 / 24.3 / 24.4.
+1. `apiVersion` 1 and 2 load behaviour on 22.0 / 22.5 / 24.3 / 24.4 — API 2 is
+   verified on **26.4.1** only; the 22.0–24.3 range is deferred.
 2. `imaging.getPixels` on an RGB, a grayscale, a 16-bit and a CMYK document.
 3. `imaging.putPixels` into a freshly created pixel layer.
 4. Which version Creative Cloud picks from disjoint published ranges (U2).

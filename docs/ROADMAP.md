@@ -9,7 +9,7 @@ kernels, then the features that consume them.
 
 - [x] Environment audit (E0)
 - [x] Project structure under `src/`
-- [x] Validated UXP manifest v4, Photoshop ≥ 22.0.0, API v1
+- [x] Validated UXP manifest v4, staged API 1 (PS 22.0–24.3) / API 2 (PS 24.4+)
 - [x] Loadable floating panel shell (pending-module screens, no simulated features)
 - [x] ES/EN i18n with typed keys and instant switching
 - [x] Adapter layer + capability detection + diagnostics
@@ -30,11 +30,11 @@ kernels, then the features that consume them.
       persistence (D6 superseded — see `docs/adr/0013`)
 - [x] Explicit unavailable preview; the engine is not wired to the screen yet
 
-Remaining host work for this area is recorded under _Next_ below: the close-and-reopen check of
-real persistence, and the file pickers, can only be run inside Photoshop.
+Remaining host work for this area is recorded under _v0.2.0 host verification_ below.
 
 Validated on Photoshop 26.4.1: the profile round trip (import with a free id, import with a taken
-id, save, and the stored profile surviving) — the exact claims are in `docs/COMPATIBILITY.md` §3.
+id, save, the stored profile surviving, persistence across a panel close-and-reopen, and export
+through the file picker) — the exact claims are in `docs/COMPATIBILITY.md` §3.
 
 ---
 
@@ -68,21 +68,28 @@ caller converts millimetres or DPI itself.
 
 ---
 
-## Next — v0.2.0 host verification (blocking)
+## Now — v0.2.0 host verification on Photoshop 26.4.1 (manual checks done)
 
-Nothing below should be considered real until this step is executed on Windows.
+Photoshop **26.4.1** (Windows, UXP **8.1.1**, modern build, API **2**) has run a build containing
+`a9566f5`. The claims and their evidence are in `docs/COMPATIBILITY.md` §3; only what was observed
+is ticked here.
 
-Photoshop **26.4.1** (UXP 8.1.1) has run a build containing `a9566f5`, which proves the panel
-loads, renders, and reads and writes profiles through the UXP adapter. The checks below stay open
-because each one names a range or an action that has not been performed yet.
+- [x] Load `dist/` in Photoshop via UXP Developer Tool — modern build on 26.4.1
+- [x] Verify Dashboard shows a real document — 1249 × 700 px at 72 ppi
+- [x] Verify language switch inside Photoshop — ES ↔ EN from Settings, no restart
+- [x] Record the verified Photoshop + UXP versions in `docs/COMPATIBILITY.md` §4 — 26.4.1 / UXP 8.1.1 / API 2
+- [x] Create a profile in Halftone Studio, close the panel, reopen it, confirm it persisted
+- [x] Export a profile through the UXP file picker
+- [ ] Un-skip `tests/integration/photoshop-host.integration.test.ts` and run it — **still skipped**;
+      the checks above were done by hand, not by that file
+- [ ] Import a profile through the UXP file picker — import was verified by pasted JSON
 
-- [ ] Load `dist/` in Photoshop 22.0+ via UXP Developer Tool — 26.4.1 loads; 22.x–25.x untested
-- [ ] Un-skip `tests/integration/photoshop-host.integration.test.ts` and run it
-- [ ] Verify Dashboard shows real document width/height/resolution
-- [ ] Verify language switch inside Photoshop
-- [x] Record the verified Photoshop + UXP versions in `docs/COMPATIBILITY.md` §4 — 26.4.1 / UXP 8.1.1
-- [ ] Create a profile in Halftone Studio, close the panel, reopen it, confirm it persisted
-- [ ] Confirm the profile import/export pickers on 22.0–24.3 and 24.4+
+### Deferred — Photoshop 22.0–24.3 (legacy build)
+
+Explicitly deferred. The legacy manifest (`apiVersion: 1`, 22.0–24.3) still ships and stays
+covered by `tests/compatibility/manifest.test.ts`, but no host in that range has run it. This
+deferral **does not block** the engines or the feature modules below; revisit it before any
+release that claims that range.
 
 ---
 

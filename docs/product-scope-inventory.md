@@ -67,16 +67,16 @@ Legend:
 
 ### 3.1 Platform and shell
 
-| Function                                           | Evidence                                                                        | State                                                                 |
-| -------------------------------------------------- | ------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
-| UXP manifest v4, Photoshop 22.0+, staged API 1/2   | `docs/COMPATIBILITY.md`, `docs/adr/0012`                                        | Implemented                                                           |
-| Floating panel, graphite/electric-blue theme       | README, `src/ui/theme/theme.css`                                                | Implemented                                                           |
-| Eight-section navigation                           | `src/ui/shell/navigation.ts`                                                    | Implemented                                                           |
-| Environment and capability detection               | `src/adapters/photoshop/capabilities.ts`                                        | Implemented                                                           |
-| ES/EN i18n with typed keys                         | `src/i18n/`                                                                     | Implemented                                                           |
-| Dashboard with real document read-out              | `src/ui/screens/dashboard/`                                                     | Implemented (host read pending verification)                          |
-| Settings with language and profile storage mode    | `src/ui/screens/settings/`                                                      | Implemented                                                           |
-| Durable profile storage over UXP `getDataFolder()` | `src/adapters/photoshop/profileFileSystem.ts`, `docs/production-profiles.md` §6 | Implemented (read/write verified on 26.4.1; close-and-reopen pending) |
+| Function                                           | Evidence                                                                        | State                                                        |
+| -------------------------------------------------- | ------------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| UXP manifest v4, Photoshop 22.0+, staged API 1/2   | `docs/COMPATIBILITY.md`, `docs/adr/0012`                                        | Implemented                                                  |
+| Floating panel, graphite/electric-blue theme       | README, `src/ui/theme/theme.css`                                                | Implemented                                                  |
+| Eight-section navigation                           | `src/ui/shell/navigation.ts`                                                    | Implemented                                                  |
+| Environment and capability detection               | `src/adapters/photoshop/capabilities.ts`                                        | Implemented                                                  |
+| ES/EN i18n with typed keys                         | `src/i18n/`                                                                     | Implemented                                                  |
+| Dashboard with real document read-out              | `src/ui/screens/dashboard/`                                                     | Implemented (verified on 26.4.1: 1249 × 700 px, 72 ppi)      |
+| Settings with language and profile storage mode    | `src/ui/screens/settings/`                                                      | Implemented                                                  |
+| Durable profile storage over UXP `getDataFolder()` | `src/adapters/photoshop/profileFileSystem.ts`, `docs/production-profiles.md` §6 | Implemented (verified on 26.4.1, including close-and-reopen) |
 
 ### 3.2 Production profiles and Halftone Studio
 
