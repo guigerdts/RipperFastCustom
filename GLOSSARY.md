@@ -214,6 +214,40 @@ An enlargement of an area so it overlaps a neighbouring one and misregistration 
 gap.
 _Avoid_: bleed, grow
 
+### Photoshop-native workflow
+
+**Native separation**:
+A separation produced by Photoshop's own colour-mode conversion, as distinct from the engine's declared channel mapping or linear mixing. It is a native operation, not a second definition of the profile.
+_Avoid_: automatic separation, Photoshop split
+
+**Spot channel**:
+A Photoshop channel that stores one spot ink as an alpha-like coverage plane carrying its own colour, distinct from a component channel of the document's colour mode.
+_Avoid_: spot plate, ink layer
+
+**Native halftone screen**:
+Photoshop's Bitmap-mode conversion with a declared method, frequency, angle, dot shape and output resolution. It applies one screen to the whole document and records no per-channel configuration.
+_Avoid_: Photoshop halftone, built-in screener
+
+**Native-first**:
+The product rule that a documented Photoshop operation owns a responsibility when one exists and is verified, while the pure engine keeps only what Photoshop cannot express.
+_Avoid_: Photoshop-only, plugin-only
+
+**Coverage plane**:
+The engine's integer per-channel raster of ink coverage in `[0, 255]`, produced by the tonal chain and screening. It is a numeric result, not a Photoshop object, and it carries no colour space and no layer identity.
+_Avoid_: channel data, plate pixels
+
+**Materialisation**:
+The adapter step that turns an engine coverage plane into a native Photoshop object — a pixel layer, a layer mask, or (unverified) a channel. It is the only place where an engine result becomes document state.
+_Avoid_: channel write, export
+
+**Alpha channel**:
+A Photoshop channel holding one grayscale plane used as a mask or a stored selection. It is not an ink and has no ink colour of its own.
+_Avoid_: transparency layer, spot channel
+
+**Pixel layer**:
+A Photoshop layer holding image pixels, addressed by `layerID`. It is the only target that `imaging.putPixels` accepts.
+_Avoid_: raster layer, coverage channel
+
 ## Verification status
 
 Verified against a primary source this session:
@@ -239,3 +273,18 @@ Still unverified — do not treat as settled:
 - Any DTF-specific resolution, white coverage, choke/expansion value or dot gain behaviour.
 - The rosette and moiré definitions come from secondary sources.
 - Choke and expansion are general prepress concepts that were not source-verified this session.
+
+### Photoshop API surface documented by Adobe, not verified on a host
+
+Source: Adobe Photoshop UXP API reference (`ps_reference`), consulted this session. **The
+surface is documented; no behaviour below was measured on a real host.** See
+`docs/COMPATIBILITY.md` §7.
+
+- `Document.changeMode(mode, options?)`, with `ChangeMode.BITMAP` and `BitmapConversionOptions`
+  (`method` including `HALFTONESCREEN`, `frequency`, `angle`, `shape`, `resolution`).
+- `Document.channels`, `Channels.add()`, `Channel.kind` with `ChannelType.SPOTCOLOR`,
+  `Channel.merge()` for a spot channel.
+- `Document.colorProfileName` and `colorProfileType`.
+- Imaging `getPixels` (including `applyAlpha`), `putPixels`, `createImageDataFromBuffer` and
+  `encodeImageData`.
+- `core.executeAsModal` (requires `apiVersion: 2`) and `action.batchPlay`.
