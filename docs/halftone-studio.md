@@ -199,3 +199,92 @@ Verified in this environment (Linux, no Photoshop):
 
 Persistence is now host-proven for read, write and the close-and-reopen reload. The import picker
 is the only adapter path in this screen without host evidence.
+
+---
+
+## 10. Native-first boundary
+
+The screen stays **profile-only**. Under
+[`docs/adr/0016`](adr/0016-photoshop-native-first-architecture.md), Photoshop will own the
+document, the composite pixels, CMYK conversion, Bitmap mode, the spot/alpha channel container and
+export, while the engine owns per-channel screening and the sealed snapshot. That split does not
+change this screen's current behaviour:
+
+- the preview stays explicitly **unavailable** until composite pixels are read and written on a
+  real host;
+- no native call is made from the screen; adapters remain the only host boundary;
+- the profile document is unchanged: one document, three levels, host-free validation;
+- nothing here claims a native path measured on a host. The open validations are listed in
+  [`docs/COMPATIBILITY.md`](COMPATIBILITY.md) §7.
+
+---
+
+## 11. Preview resolution policy (proposed, not implemented)
+
+The preview is a **reduced-resolution run of the same pipeline**, not a second pipeline: the input
+gate, separation, tonal chain, geometry, sampling and thresholding are unchanged. Only the
+effective output resolution changes.
+
+`resolvePreview(productionDpi, settings)` is the **only authority** for that resolution. It returns
+exactly one of three shapes:
+
+| Mode       | Condition                                                        | Resolution                         |
+| ---------- | ---------------------------------------------------------------- | ---------------------------------- |
+| `disabled` | no settings, or a production DPI the output stage will reject    | `productionDpi`                    |
+| `preview`  | divisor mode: integer divisor ≥ 2                                | `productionDpi / divisor`          |
+| `preview`  | target-DPI mode: finite, positive, strictly below production DPI | the requested target DPI           |
+| `rejected` | anything else                                                    | a typed `preview.invalid_settings` |
+
+Consequences that the screen must honour:
+
+- **Fractional DPI is allowed.** A divisor of 3 at 300 DPI yields 100; a divisor of 7 yields
+  `42.857…`. The function does not round the resolution, and no caller may round it on the side.
+- **Canvas dimensions, not DPI, are rounded.** `computeCanvas` derives the raster size from
+  `input / ppi × dpi` and rounds that result with `roundHalfUp`. The snapshot records the supplied
+  `dpi` as given, not the rounded pixel count.
+- **The divisor is never adjusted.** If a divisor cannot produce a usable resolution the request is
+  rejected; it is not replaced by the nearest valid divisor.
+- **A target DPI is a ceiling on resolution, not a memory setting.** It does not and must not be
+  used to derive the memory bound; the model in
+  [`docs/PERFORMANCE.md`](PERFORMANCE.md) §Preview memory model is separate.
+
+**The preview is still unavailable.** This policy is documented ahead of implementation because the
+resolution decision is the part that must not be invented later. Rendering requires a host-measured
+read path and a host-measured write path, and neither exists.
+
+---
+
+## 12. Snapshot identity and profile comparison (proposed, not implemented)
+
+The sealed snapshot contains **two different hashes with the same field name**. A comparison that
+confuses them will report a stale profile as current, so this section fixes the vocabulary before
+any comparison exists.
+
+| Field                                        | Hashes                                                                                                                                                       | Produced by                           |
+| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------- |
+| `snapshot.profile.parameterHash`             | the whole production profile: id, version, process kind, minimums, allowed resolutions, every channel with its screening, TRC and limits, and the separation | `profileParameterHash` in `result.ts` |
+| `snapshot.separation.identity.parameterHash` | the separation declaration only: mode and its parameters                                                                                                     | `identityFor` in the profile adapter  |
+
+Rules:
+
+1. **Never interchange them.** The profile hash answers "which profile produced this run". The
+   separation hash answers "which separation declaration produced this run". A workspace change to
+   one does not invalidate the other.
+2. **A comparison is `current` only with evidence.** It requires the captured profile, the profile
+   currently selected in the workspace, and a hash computed over the same canonical payload by the
+   same canonicalisation. Absent, unvalidated or editable draft profiles compare as **`unknown`**.
+   They are never reported as `current`.
+3. **One canonicalisation, not two.** Options, in order of preference:
+   - **Narrow export** of the existing `profileParameterHash` from the engine — one implementation,
+     one payload, no drift. Preferred.
+   - **A shared pure module** that both callers import — equivalent, but a larger surface.
+   - **Duplicated canonicalisation with an equivalence test** — acceptable only as a last resort,
+     and only with a test that fails when the two payloads diverge.
+4. **Draft or edited profiles are not identity.** A profile being edited, or one that failed
+   validation, has no comparable hash. It is `unknown`, and the UI must say so.
+5. **This is not implemented.** No comparison function exists in the repository, and
+   `readActiveIdentity()` does not exist. This section is the contract a future implementation must
+   satisfy.
+
+The profile hash is computed, never supplied by the user. A user-provided hash would be a claim, not
+an identity.

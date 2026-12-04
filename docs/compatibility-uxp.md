@@ -321,3 +321,226 @@ real application, and must not be reported as such:
    simultaneously available.
 5. Verify on real hosts: 22.0 installs legacy, 24.4+ installs modern, and each
    reports its capabilities accurately.
+
+---
+
+## 8. Host validation protocol (manual, not yet executed)
+
+This protocol is the only route from `Pending` to `Host` in
+`docs/COMPATIBILITY.md` §7. It is manual by design: CI runs no Photoshop, and a
+fake host cannot answer any question below. Target environment: **Photoshop
+26.4.1, Windows 11, UXP 8.1.1, `apiVersion: 2`**. Record, for every run, the
+Photoshop build, the plugin build, the document mode and depth, and the exact
+member invoked.
+
+Rules that apply to every test:
+
+- Run inside `core.executeAsModal` in a **copy** of the document, never the
+  original.
+- Capture the exact object shape (`components`, `componentSize`, `pixelFormat`,
+  `hasAlpha`, `colorSpace`, `sourceBounds`) before judging a result.
+- A test passes only when the observed result matches the expected result. A
+  crash, a silent no-op, or an exception counts as a failure, not as "pending".
+- Dispose every `PhotoshopImageData` and delete every temporary document and
+  layer in the same run.
+
+### T1 — RGB composite read, 8-bit
+
+- **Preparation**: an RGB/8 document with a known gradient and one transparent
+  region.
+- **Action**: `imaging.getPixels({ sourceBounds: {left,top,right,bottom} })` with
+  no `layerID`.
+- **Expected**: composite pixels; `components: 3` (or 4 with alpha);
+  `componentSize: 8`; `pixelFormat` matches; `sourceBounds` equals the request
+  when the region is fully covered.
+- **Evidence**: returned metadata, a sampled row, and the buffer length.
+- **Success**: buffer length equals `width × height × components` and a sampled
+  value matches the known gradient.
+- **Failure**: metadata mismatch, wrong length, or an exception.
+- **Risks**: colour-management conversion changes values without warning.
+
+### T2 — RGB composite read, 16-bit
+
+- **Preparation**: the same image at 16-bit.
+- **Action**: the same call, plus `componentSize: -1` and `componentSize: 16`.
+- **Expected**: `componentSize` reflects the source or the request; values use
+  the reduced `[0..32768]` range by default.
+- **Evidence**: `componentSize`, `getData({ fullRange })` on both settings, and a
+  sampled value against the known 16-bit source.
+- **Success**: the two settings agree where they should, and the sample matches.
+- **Failure**: the depth is silently down-converted.
+- **Risks**: `fullRange` changes the numeric meaning of the same bytes.
+
+### T3 — Grayscale composite read, 8-bit
+
+- **Preparation**: a Gray/8 document.
+- **Action**: `getPixels` with `colorSpace: "Grayscale"`.
+- **Expected**: `components: 1`, `pixelFormat: "Grayscale"`.
+- **Evidence**: metadata and a sampled row.
+- **Success**: single component and expected values.
+- **Failure**: three components returned, or a conversion to RGB is implied.
+- **Risks**: an implicit conversion hides a mode mismatch.
+
+### T4 — Grayscale composite read, 16-bit
+
+- **Preparation**: a Gray/16 document.
+- **Action**: `getPixels` with `componentSize: 16`.
+- **Expected**: one 16-bit component per pixel.
+- **Evidence**: `componentSize`, buffer length, sampled value.
+- **Success**: length is `width × height` and values match.
+- **Failure**: length mismatch.
+- **Risks**: reduced-range interpretation is mistaken for full range.
+
+### T5 — Read with alpha
+
+- **Preparation**: an RGBA document with a soft-edged transparent region.
+- **Action**: `getPixels` twice — without `applyAlpha` and with
+  `applyAlpha: true`.
+- **Expected**: without the flag, `hasAlpha: true` and `components: 4`; with the
+  flag, `hasAlpha: false`, `components: 3`, and the transparent region is matted
+  on white.
+- **Evidence**: both metadata sets and the same pixel sampled in both runs.
+- **Success**: the matte matches an independently computed
+  `a·c + (1−a)·255` within one unit.
+- **Failure**: the flag is ignored, alpha remains, or the matte does not match.
+- **Risks**: straight versus premultiplied alpha is **not documented**; this test
+  is what decides it. If neither convention matches, the adapter must reject the
+  layout rather than guess.
+
+### T6 — Trimmed `sourceBounds`
+
+- **Preparation**: a document where the requested rectangle extends beyond the
+  pixel-bearing region.
+- **Action**: `getPixels` with the oversized `sourceBounds`.
+- **Expected**: the returned `sourceBounds` is the trimmed region, not the
+  request.
+- **Evidence**: requested versus returned bounds and the buffer length.
+- **Success**: length equals the trimmed region's `width × height × components`.
+- **Failure**: the request is echoed while the buffer is smaller, or the buffer
+  is padded.
+- **Risks**: treating a trimmed read as a full-canvas read misplaces every
+  subsequent write.
+
+### T7 — Temporary pixel layer creation
+
+- **Preparation**: an RGB/8 document.
+- **Action**: `document.createPixelLayer({ name })` inside the modal scope.
+- **Expected**: a pixel layer exists, has an `id`, and is empty.
+- **Evidence**: layer `id`, `kind`, `bounds`.
+- **Success**: the layer is addressable by `layerID`.
+- **Failure**: creation throws, or the returned layer has no usable `id`.
+- **Risks**: the layer is created but not active, so a later `putPixels` targets
+  the wrong layer.
+
+### T8 — Coverage write into a pixel layer
+
+- **Preparation**: the layer from T7 and a known grayscale ramp.
+- **Action**: `createImageDataFromBuffer(buffer, { width, height, components: 1,
+colorSpace: "Grayscale" })`, then `putPixels({ layerID, imageData })`.
+- **Expected**: the layer holds the ramp; a `getPixels` read-back is identical.
+- **Evidence**: read-back hash versus the input buffer hash.
+- **Success**: hashes match at source depth.
+- **Failure**: values are shifted, clipped, or colour-managed.
+- **Risks**: a grayscale buffer written into an RGB layer may be converted; if it
+  is, write R=G=B instead and record the difference.
+
+### T9 — Alpha channel creation
+
+- **Preparation**: an RGB document.
+- **Action**: `document.channels.add()`.
+- **Expected**: a new channel exists with a name and a `kind`.
+- **Evidence**: `channels.length`, the new channel's `name`, `kind`, `visible`.
+- **Success**: the channel is addressable and removable.
+- **Failure**: the channel is not created, or `kind` is unreadable.
+- **Risks**: `add()` is documented as an alpha channel; it may not be a spot
+  channel.
+
+### T10 — Spot channel creation and configuration
+
+- **Preparation**: the channel from T9.
+- **Action**: set `kind = ChannelType.SPOTCOLOR`, `color` (a `SolidColor`),
+  `name`, `opacity`.
+- **Expected**: the channel behaves as a spot channel and its colour survives a
+  save and reopen.
+- **Evidence**: the channel properties before and after save/reopen; the
+  Photoshop Channels panel state.
+- **Success**: `kind` reads back as `SPOTCOLOR` and the colour persists.
+- **Failure**: `kind` reverts, or the colour is lost.
+- **Risks**: an alpha channel may not convert into a functional spot channel.
+  This is the single most important test in the protocol.
+
+### T11 — Coverage transfer into a channel
+
+- **Preparation**: the layer from T8 and the channel from T10.
+- **Action**: `document.calculations({ source1: { document, layer, channel:
+CalculationsChannel.GRAY }, result: CalculationsResult.NEWCHANNEL })`. Then
+  inspect the produced channel, and separately try `selection.saveTo(channel)`
+  after loading a selection from the layer.
+- **Expected**: either the produced channel carries the ramp, or the route is
+  recorded as non-functional. The selection route is expected to fail as a
+  coverage transfer because `load` uses transparency.
+- **Evidence**: the produced channel's histogram against the input ramp
+  histogram; the `selection.load` result on a partially transparent layer.
+- **Success**: histogram match within the depth's quantisation; otherwise the
+  route is rejected with evidence.
+- **Failure**: a plausible-looking but wrong tonal distribution, which is worse
+  than a clean failure.
+- **Risks**: `calculations` may blend rather than copy; the default blend mode is
+  `MULTIPLY`. Record the blend mode actually required.
+
+### T12 — Controlled temporary cleanup
+
+- **Preparation**: the temporary layer and any temporary document from T7–T11.
+- **Action**: remove the layer, remove the channel, close the temporary document
+  without saving.
+- **Expected**: the original document is byte-identical to its pre-run state; no
+  orphan channel or layer remains.
+- **Evidence**: document state hash before and after; layer and channel counts.
+- **Success**: counts and hash restored.
+- **Failure**: any residue.
+- **Risks**: `executeAsModal` is not transactional on its own; a partial failure
+  leaves state behind.
+
+### T13 — Native Bitmap halftone screen
+
+- **Preparation**: a copy of a grayscale document. A colour document must first
+  pass through `GRAYSCALE` — record that step explicitly.
+- **Action**: `changeMode(ChangeMode.BITMAP, { method: HALFTONESCREEN, frequency,
+angle, shape, resolution })`.
+- **Expected**: the document becomes bitmap with a screen at the requested
+  parameters.
+- **Evidence**: resulting mode, depth, and a crop of the screen; whether the
+  original colour data is recoverable via history.
+- **Success**: the screen appears at the requested frequency and angle.
+- **Failure**: a throw, a silent different method, or destruction of the colour
+  document without a recorded step.
+- **Risks**: destructive and irreversible outside history.
+
+### T14 — Engine raster versus native screen
+
+- **Preparation**: the same source, frequency, angle and shape on both sides.
+- **Action**: render the engine raster and the native `HALFTONESCREEN` result;
+  compare dot centres and coverage per cell.
+- **Expected**: a stated, measured difference. Equivalence is not assumed.
+- **Evidence**: per-cell coverage difference distribution and a visual crop.
+- **Success**: a documented, bounded difference with its cause.
+- **Failure**: an unbounded or unexplained divergence, which forbids any
+  equivalence claim.
+- **Risks**: different rasterisation of the same nominal parameters, which is
+  exactly what the comparison exists to find.
+
+### T15 — Save and reopen the output
+
+- **Preparation**: the output document from the chosen route.
+- **Action**: save as PSD, close, reopen.
+- **Expected**: channels, names, colours and pixel values survive.
+- **Evidence**: pre-save and post-reopen hashes of each channel and layer.
+- **Success**: hashes match.
+- **Failure**: channel kind, colour or coverage is lost on round trip.
+- **Risks**: a spot channel may flatten or reorder; a bitmap document may not
+  reopen in the expected mode.
+
+**Not covered here.** Legacy 22.0–24.3 behaviour is a separate protocol, run on
+those builds, and nothing in this section is claimed for them. The currently
+skipped `tests/integration/photoshop-host.integration.test.ts` stays skipped
+until this protocol produces evidence; no CI run substitutes for it.
