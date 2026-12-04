@@ -99,6 +99,62 @@ records and enforces the reference implementation's real bound. Closing the gap
 to a streaming design is a separate optimisation change that must keep the
 recorded raster hashes identical; it is not attempted here.
 
+### Preview memory model (proposed, not implemented)
+
+The Halftone Studio preview is **not implemented**. What follows is the model a
+future preview must satisfy, recorded so that a proposal cannot claim a bound it
+does not have. It is an **estimate**, not a guarantee: it does not include engine
+internals, V8 heap fragmentation or the native Photoshop allocation on the other
+side of the adapter.
+
+Let `P-d` be the peak of a preview run at the reduced resolution. The three
+retained stages coexist, so the peak is the sum of the live prefix and the
+largest branch, not the sum of every column:
+
+```
+P-d = PREV + ENGINE_INPUT + max(
+        ENGINE_NORMALIZED + ENGINE_SEP_OUT,
+        ENGINE_SEP_OUT + ENGINE_TONAL,
+        ENGINE_SEP_OUT + ENGINE_TONAL
+          + ENGINE_PLANE + ENGINE_FRACTIONS + ENGINE_RASTERS
+      )
+```
+
+`ENGINE_SEP_OUT` appears in all three branches because the separation output is
+retained while the tonal chain and the raster assembly run. Omitting it from the
+third branch understates the peak, which is the defect F-01 records.
+
+Per-sample sizes come from the implementation, not from a wish:
+
+| Term                | Contents                                             | Bytes per sample       |
+| ------------------- | ---------------------------------------------------- | ---------------------- |
+| `ENGINE_INPUT`      | caller buffer (8-bit or 16-bit per sample)           | 1 or 2                 |
+| `ENGINE_NORMALIZED` | normalised sampling planes, one per input channel    | 8                      |
+| `ENGINE_SEP_OUT`    | separation planes, per tone channel                  | 2                      |
+| `ENGINE_TONAL`      | tonal planes kept for the snapshot, two per channel  | 2 each                 |
+| `ENGINE_PLANE`      | final sampling plane                                 | 8                      |
+| `ENGINE_FRACTIONS`  | coverage fractions per cell                          | derived from cell area |
+| `ENGINE_RASTERS`    | output planes, one byte per output pixel per channel | 1                      |
+| `PREV`              | fixed process overhead                               | 96 MiB                 |
+
+Four quantities are distinct, and none may be presented as another:
+
+1. **Estimated memory** — the formula above, evaluated for a fixture.
+2. **Modelled buffer budget** — the peak the model allows for the buffers it
+   names. It is not the peak of the process.
+3. **Admission limit** — `MAX_RASTER_PIXELS` (100,000,000) rejects a single
+   raster whose pixel count exceeds it. It bounds **pixels per channel**, not
+   bytes and not the job. A multi-channel run allocates one such raster per
+   channel.
+4. **Real guarantee** — none. There is no OOM guarantee. A model that omits a
+   retained plane, or that treats the admission limit as a byte cap, is a partial
+   model and must be labelled as such.
+
+Preview reduces the raster dimensions, not the number of retained stages, so the
+per-channel stage planes shrink with the reduced canvas while `PREV` does not.
+`resolvePreview` is the only authority for the effective resolution; the memory
+model never re-derives it.
+
 ## Recorded baseline
 
 Measured on the declared environment with one sample per fixture. `Peak` is the
