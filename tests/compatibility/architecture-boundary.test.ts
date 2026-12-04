@@ -1,6 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { stripComments } from './_support/strip-comments';
 
 const SRC_DIR = path.resolve(process.cwd(), 'src');
 
@@ -52,7 +53,7 @@ function isAllowed(file: string): boolean {
 
 /** Every module specifier a source file imports, in source order. */
 function importSpecifiers(absolute: string): string[] {
-  const source = readFileSync(absolute, 'utf8');
+  const source = stripComments(readFileSync(absolute, 'utf8'));
   const specifiers: string[] = [];
   for (const match of source.matchAll(IMPORT_PATTERN)) {
     const specifier = match[1] ?? match[2] ?? match[3] ?? match[4];
@@ -63,7 +64,7 @@ function importSpecifiers(absolute: string): string[] {
 
 /** Value imports only, in source order. */
 function valueImportSpecifiers(absolute: string): string[] {
-  const source = readFileSync(absolute, 'utf8');
+  const source = stripComments(readFileSync(absolute, 'utf8'));
   const specifiers: string[] = [];
   for (const match of source.matchAll(VALUE_IMPORT_PATTERN)) {
     const specifier = match[1] ?? match[2] ?? match[3];
@@ -97,7 +98,7 @@ describe('architecture boundary', () => {
   it('keeps every host module reference inside the adapter layer', () => {
     const offenders = files.filter((file) => {
       if (isAllowed(file)) return false;
-      return HOST_IMPORT.test(readFileSync(path.join(SRC_DIR, file), 'utf8'));
+      return HOST_IMPORT.test(stripComments(readFileSync(path.join(SRC_DIR, file), 'utf8')));
     });
 
     expect(offenders).toEqual([]);
@@ -123,7 +124,7 @@ describe('architecture boundary', () => {
     const offenders: string[] = [];
 
     for (const file of engineFiles) {
-      const source = readFileSync(path.join(SRC_DIR, file), 'utf8');
+      const source = stripComments(readFileSync(path.join(SRC_DIR, file), 'utf8'));
       for (const [label, pattern] of FORBIDDEN_ENGINE_PATTERNS) {
         if (pattern.test(source)) offenders.push(`${file}: ${label}`);
       }
