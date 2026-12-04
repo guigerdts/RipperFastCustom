@@ -9,24 +9,62 @@ Studio** manages production profiles (three levels, diagnostics, import/export a
 storage); the remaining feature modules are declared but intentionally **not implemented yet**
 and appear as explicit pending sections.
 
+The architecture is **Photoshop-native first**: Photoshop owns the document, the channels and the
+composite; the pure engine owns the screening. See
+[docs/adr/0016](docs/adr/0016-photoshop-native-first-architecture.md) and
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) §8.
+
 ---
 
 ## What this release contains
 
-| Area                                                                                                             | State                                                           |
-| ---------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
-| UXP manifest v4, Photoshop `minVersion 22.0.0`, API **v1**                                                       | done                                                            |
-| Floating panel with graphite/electric-blue theme                                                                 | done                                                            |
-| 8-section navigation (Dashboard · Serigrafía · DTF · Halftone · Calibration · Preflight · Production · Settings) | done                                                            |
-| Environment detection (Photoshop version, UXP version, active document, capabilities)                            | done                                                            |
-| Spanish/English i18n with typed keys and instant switching                                                       | done                                                            |
-| Adapter layer (`PhotoshopHostAdapter`, `DocumentService`, `LayerService`, `UXPEnvironmentService`)               | done                                                            |
-| Halftone Studio: three-level profile editor over one `ProductionProfileDocument`                                 | done                                                            |
-| Production profiles: repository, diagnostics, import/export, durable UXP storage (`getDataFolder()`)             | done (host check pending)                                       |
-| Automated tests (host-independent)                                                                               | done — 750 passed, 5 skipped                                    |
-| Installable build in `dist/`                                                                                     | done                                                            |
-| Loading inside real Photoshop                                                                                    | **pending — requires Windows**                                  |
-| Screen printing / DTF / halftone pixel engines                                                                   | pending (halftone contract implemented; others documented only) |
+| Area                                                                                                             | State                                                                                                         |
+| ---------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| UXP manifest v4, staged builds: API **1** (PS 22.0–24.3) / API **2** (PS 24.4+)                                  | done                                                                                                          |
+| Floating panel with graphite/electric-blue theme                                                                 | done                                                                                                          |
+| 8-section navigation (Dashboard · Serigrafía · DTF · Halftone · Calibration · Preflight · Production · Settings) | done                                                                                                          |
+| Environment detection (Photoshop version, UXP version, active document, capabilities)                            | done                                                                                                          |
+| Spanish/English i18n with typed keys and instant switching                                                       | done                                                                                                          |
+| Adapter layer (`PhotoshopHostAdapter`, `DocumentService`, `LayerService`, `UXPEnvironmentService`)               | done                                                                                                          |
+| Halftone Studio: three-level profile editor over one `ProductionProfileDocument`                                 | done                                                                                                          |
+| Production profiles: repository, diagnostics, import/export, durable UXP storage (`getDataFolder()`)             | done (host check pending)                                                                                     |
+| Automated tests (host-independent)                                                                               | done — 952 passed, 5 skipped                                                                                  |
+| Installable build in `dist/`                                                                                     | done                                                                                                          |
+| Loading inside real Photoshop                                                                                    | verified on Photoshop 26.4.1 (Windows, UXP 8.1.1)                                                             |
+| Screen printing / DTF / halftone pixel engines                                                                   | halftone engine implemented (pure, not wired); color/morphology engine-level; graphics/export documented only |
+
+---
+
+## Product direction — Photoshop-native first
+
+The plugin is not a second paint application. Photoshop produces and stores the document; the
+plugin adds what Photoshop does not: a production profile with per-ink screening parameters, a
+deterministic AM screening engine, and a hash-pinned result that can be reproduced.
+
+- **Photoshop owns** the document and its layers, the composite pixels, CMYK conversion, Bitmap
+  mode, spot and alpha channels, the document colour profile, preview compositing and export.
+- **The engine owns** per-channel frequency, angle and dot shape, the TRC and reproduction limits,
+  the geometry, and the sealed snapshot that fixes the run.
+- **Every native operation is documented by Adobe but not yet measured on a real host.** The
+  capability matrix and its pending validations live in
+  [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md) §7, and the measurement protocol in
+  [docs/compatibility-uxp.md](docs/compatibility-uxp.md) §8.
+
+### The production flow the plugin is being built for
+
+1. The operator opens artwork in Photoshop.
+2. The plugin inspects the document (mode, depth, resolution, profile) and reads the composite.
+3. The profile separates the image into ink channels.
+4. The engine screens each channel with its own frequency, angle and dot shape, and seals the
+   snapshot.
+5. The adapter materialises each plane as a native object — **a pixel layer is the only documented
+   target today**.
+6. The operator inspects the separations and exports natively.
+
+This flow is the **target**, not the current behaviour. Steps 2 and 5 are blocked on host
+measurement, and step 5 has no documented route into a channel yet. The
+[ADR-0017](docs/adr/0017-separation-materialisation-and-alpha-policy.md) records why, and the
+Halftone Studio preview stays unavailable until the read and write paths are measured.
 
 ---
 
@@ -90,7 +128,7 @@ src/
     photoshop/dom/       DOM adapter, shared by both staged manifests
     uxp/                 UXP environment service
     runtime/             Injectable module loader (test seam)
-  engines/               Pure processing kernels (halftone implemented; color/morphology/graphics/export documented)
+  engines/               Pure processing kernels (halftone/color/morphology implemented; graphics/export documented)
   modules/               Feature module contracts + registry (Halftone Studio available; rest pending)
   services/              Storage (session) and diagnostics
   i18n/                  Spanish (canonical) + English dictionaries
