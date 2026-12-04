@@ -51,9 +51,19 @@ function isAllowed(file: string): boolean {
   return ALLOWED.some((allowed) => file.startsWith(allowed) || file === allowed);
 }
 
+/** Parser-backed comment stripping is expensive; each file is parsed once per run. */
+const strippedSources = new Map<string, string>();
+function stripped(absolute: string): string {
+  const cached = strippedSources.get(absolute);
+  if (cached !== undefined) return cached;
+  const value = stripComments(readFileSync(absolute, 'utf8'));
+  strippedSources.set(absolute, value);
+  return value;
+}
+
 /** Every module specifier a source file imports, in source order. */
 function importSpecifiers(absolute: string): string[] {
-  const source = stripComments(readFileSync(absolute, 'utf8'));
+  const source = stripped(absolute);
   const specifiers: string[] = [];
   for (const match of source.matchAll(IMPORT_PATTERN)) {
     const specifier = match[1] ?? match[2] ?? match[3] ?? match[4];
@@ -64,7 +74,7 @@ function importSpecifiers(absolute: string): string[] {
 
 /** Value imports only, in source order. */
 function valueImportSpecifiers(absolute: string): string[] {
-  const source = stripComments(readFileSync(absolute, 'utf8'));
+  const source = stripped(absolute);
   const specifiers: string[] = [];
   for (const match of source.matchAll(VALUE_IMPORT_PATTERN)) {
     const specifier = match[1] ?? match[2] ?? match[3];
@@ -98,11 +108,11 @@ describe('architecture boundary', () => {
   it('keeps every host module reference inside the adapter layer', () => {
     const offenders = files.filter((file) => {
       if (isAllowed(file)) return false;
-      return HOST_IMPORT.test(stripComments(readFileSync(path.join(SRC_DIR, file), 'utf8')));
+      return HOST_IMPORT.test(stripped(path.join(SRC_DIR, file)));
     });
 
     expect(offenders).toEqual([]);
-  });
+  }, 30_000);
 
   it('imports nothing but relative modules outside the adapter layer', () => {
     const offenders: string[] = [];
@@ -124,14 +134,14 @@ describe('architecture boundary', () => {
     const offenders: string[] = [];
 
     for (const file of engineFiles) {
-      const source = stripComments(readFileSync(path.join(SRC_DIR, file), 'utf8'));
+      const source = stripped(path.join(SRC_DIR, file));
       for (const [label, pattern] of FORBIDDEN_ENGINE_PATTERNS) {
         if (pattern.test(source)) offenders.push(`${file}: ${label}`);
       }
     }
 
     expect(offenders).toEqual([]);
-  });
+  }, 30_000);
 
   it('keeps every engine import inside the engine', () => {
     const offenders: string[] = [];
@@ -153,7 +163,7 @@ describe('architecture boundary', () => {
     }
 
     expect(offenders).toEqual([]);
-  });
+  }, 30_000);
 
   it('has no circular imports in the source graph', () => {
     const graph = new Map<string, string[]>();
@@ -190,5 +200,5 @@ describe('architecture boundary', () => {
     for (const file of files) visit(path.join(SRC_DIR, file));
 
     expect(cycles).toEqual([]);
-  });
+  }, 30_000);
 });
