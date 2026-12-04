@@ -187,9 +187,12 @@ describe('invalid input is rejected, never clamped', () => {
   });
 
   it('rejects an unknown source space and target', () => {
-    const source = { space: 'lab', l: 50 } as unknown as RgbColor;
+    const source = { space: 'not-a-space' } as unknown as RgbColor;
     expect(codes(convertColor({ source, target: 'rgb' }))).toEqual(['color.unknown_space']);
-    const request = { source: rgb(0, 0, 0), target: 'lab' } as unknown as ColorConversionRequest;
+    const request = {
+      source: rgb(0, 0, 0),
+      target: 'not-a-space',
+    } as unknown as ColorConversionRequest;
     expect(codes(convertColor(request))).toEqual(['color.unsupported_target']);
   });
 

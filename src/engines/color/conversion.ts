@@ -19,7 +19,27 @@
  * characterization.
  */
 
-import { COLOR_SPACES, DEVICE_RGB_CMYK_TRANSFORM, IDENTITY_TRANSFORM } from './contracts/color';
+import {
+  COLOR_SPACES,
+  DEVICE_RGB_CMYK_TRANSFORM,
+  HSB_RGB_TRANSFORM,
+  HSB_SRGB_XYZ_LAB_LCH_TRANSFORM,
+  HSB_SRGB_XYZ_TRANSFORM,
+  IDENTITY_TRANSFORM,
+  LAB_LCH_TRANSFORM,
+  LAB_XYZ_SRGB_TRANSFORM,
+  LAB_XYZ_TRANSFORM,
+  LCH_LAB_TRANSFORM,
+  LCH_LAB_XYZ_SRGB_HSB_TRANSFORM,
+  LCH_LAB_XYZ_SRGB_TRANSFORM,
+  RGB_HSB_TRANSFORM,
+  SRGB_XYZ_LAB_LCH_TRANSFORM,
+  SRGB_XYZ_LAB_TRANSFORM,
+  SRGB_XYZ_TRANSFORM,
+  XYZ_LAB_TRANSFORM,
+  XYZ_SRGB_HSB_TRANSFORM,
+  XYZ_SRGB_TRANSFORM,
+} from './contracts/color';
 import type {
   CmykColor,
   ColorConversionRequest,
@@ -29,94 +49,17 @@ import type {
   ColorValue,
   RgbColor,
 } from './contracts/color';
-import { createIssue, toJsonValue } from './contracts/issue';
-import type { Issue } from './contracts/issue';
-import { asRecord, isFiniteNumber, isNonEmptyString, isNormalizedValue } from './validation';
+import { createIssue, toJsonValue, type Issue } from './contracts/issue';
+import { asRecord, validateColorValue } from './validation';
+import { labToXyz, xyzToLab } from './spaces/lab';
+import { labToLch, lchToLab } from './spaces/lch';
+import { hsbToRgb, lchToHsb, rgbToHsb } from './spaces/hsb';
+import { rgbToXyz, xyzToRgb } from './spaces/xyz';
 
-const RGB_CHANNELS = ['r', 'g', 'b'] as const;
-const CMYK_CHANNELS = ['c', 'm', 'y', 'k'] as const;
+export { validateColorValue } from './validation';
 
 function isColorSpace(value: unknown): value is ColorSpace {
   return typeof value === 'string' && (COLOR_SPACES as readonly string[]).includes(value);
-}
-
-function validateNormalizedChannels(
-  record: Record<string, unknown>,
-  channels: readonly string[],
-): Issue[] {
-  const issues: Issue[] = [];
-  for (const channel of channels) {
-    const value = record[channel];
-    if (!isFiniteNumber(value)) {
-      issues.push(
-        createIssue('color.non_finite_channel', `Channel "${channel}" must be a finite number.`, {
-          offendingValue: toJsonValue(value),
-          expected: 'a finite number in [0, 1]',
-          parameter: channel,
-        }),
-      );
-    } else if (!isNormalizedValue(value)) {
-      issues.push(
-        createIssue('color.channel_out_of_range', `Channel "${channel}" is outside [0, 1].`, {
-          offendingValue: value,
-          expected: 'a finite number in [0, 1]',
-          parameter: channel,
-        }),
-      );
-    }
-  }
-  return issues;
-}
-
-function validateSpot(record: Record<string, unknown>): Issue[] {
-  const issues: Issue[] = [];
-  if (!isNonEmptyString(record.inkName)) {
-    issues.push(
-      createIssue('color.spot_identity_missing', 'A spot color requires a non-empty ink name.', {
-        offendingValue: toJsonValue(record.inkName),
-        expected: 'a non-empty ink name',
-        parameter: 'inkName',
-      }),
-    );
-  }
-  if (!isNormalizedValue(record.tint)) {
-    issues.push(
-      createIssue('color.spot_tint_invalid', 'A spot tint must be a finite number in [0, 1].', {
-        offendingValue: toJsonValue(record.tint),
-        expected: 'a finite number in [0, 1]',
-        parameter: 'tint',
-      }),
-    );
-  }
-  return issues;
-}
-
-/**
- * Validates any value as a color. Returns every structural, finiteness and
- * range diagnostic it finds; an empty list means the value is a `ColorValue`.
- */
-export function validateColorValue(value: unknown): Issue[] {
-  const record = asRecord(value);
-  if (record === undefined) {
-    return [
-      createIssue('color.invalid_value', 'A color value must be an object.', {
-        offendingValue: toJsonValue(value),
-        expected: 'an RGB, CMYK or spot color object',
-      }),
-    ];
-  }
-
-  if (record.space === 'rgb') return validateNormalizedChannels(record, RGB_CHANNELS);
-  if (record.space === 'cmyk') return validateNormalizedChannels(record, CMYK_CHANNELS);
-  if (record.space === 'spot') return validateSpot(record);
-
-  return [
-    createIssue('color.unknown_space', 'Unknown color space.', {
-      offendingValue: toJsonValue(record.space),
-      expected: COLOR_SPACES.join(' | '),
-      parameter: 'space',
-    }),
-  ];
 }
 
 function converted(color: ColorValue, transform: ColorTransform): ColorConversionResult {
@@ -173,10 +116,13 @@ function spotConversionUnsupported(
  * Converts a color to `target`.
  *
  * - identity (same space) returns a copy and the identity transform;
- * - RGB <-> CMYK applies the documented device conversion;
+ * - RGB <-> CMYK applies the unchanged documented device conversion;
+ * - sRGB/D65 and HSB paths are dispatched from a static table, with each
+ *   composite id recording its exact pivot chain;
  * - any cross-space request involving a spot ink is rejected, never guessed.
  *
- * Invalid inputs are rejected before any arithmetic runs.
+ * Invalid inputs are rejected before any arithmetic runs. No path is inferred
+ * at runtime and no gamut value is clipped by the dispatcher.
  */
 export function convertColor(request: ColorConversionRequest): ColorConversionResult {
   const envelope = asRecord(request);
@@ -230,10 +176,172 @@ export function convertColor(request: ColorConversionRequest): ColorConversionRe
     return converted(cmykToRgb(source), DEVICE_RGB_CMYK_TRANSFORM);
   }
 
+  // Static dispatch table. Every path below is declared: no runtime graph
+  // search, no implicit pivot and no silent gamut policy.
+  if (source.space === 'rgb' && target === 'xyz') {
+    const result = rgbToXyz(source);
+    return result.status === 'converted'
+      ? converted(result.color, SRGB_XYZ_TRANSFORM)
+      : { status: 'rejected', issues: result.issues };
+  }
+  if (source.space === 'xyz' && target === 'rgb') {
+    const result = xyzToRgb(source);
+    if (result.status === 'out-of-gamut') {
+      return {
+        status: 'out-of-gamut',
+        extended: result.extended,
+        transform: XYZ_SRGB_TRANSFORM,
+        issues: result.issues,
+      };
+    }
+    return result.status === 'converted'
+      ? converted(result.color, XYZ_SRGB_TRANSFORM)
+      : { status: 'rejected', issues: result.issues };
+  }
+  if (source.space === 'xyz' && target === 'lab') {
+    const result = xyzToLab(source);
+    return result.status === 'converted'
+      ? converted(result.color, XYZ_LAB_TRANSFORM)
+      : { status: 'rejected', issues: result.issues };
+  }
+  if (source.space === 'lab' && target === 'xyz') {
+    const result = labToXyz(source);
+    return result.status === 'converted'
+      ? converted(result.color, LAB_XYZ_TRANSFORM)
+      : { status: 'rejected', issues: result.issues };
+  }
+  if (source.space === 'lab' && target === 'lch') {
+    const result = labToLch(source);
+    return result.status === 'converted'
+      ? converted(result.color, LAB_LCH_TRANSFORM)
+      : { status: 'rejected', issues: result.issues };
+  }
+  if (source.space === 'lch' && target === 'lab') {
+    const result = lchToLab(source);
+    return result.status === 'converted'
+      ? converted(result.color, LCH_LAB_TRANSFORM)
+      : { status: 'rejected', issues: result.issues };
+  }
+  if (source.space === 'rgb' && target === 'hsb') {
+    const result = rgbToHsb(source);
+    return result.status === 'converted'
+      ? converted(result.color, RGB_HSB_TRANSFORM)
+      : { status: 'rejected', issues: result.issues };
+  }
+  if (source.space === 'hsb' && target === 'rgb') {
+    const result = hsbToRgb(source);
+    return result.status === 'converted'
+      ? converted(result.color, HSB_RGB_TRANSFORM)
+      : { status: 'rejected', issues: result.issues };
+  }
+
+  if (source.space === 'rgb' && target === 'lab') {
+    const xyz = rgbToXyz(source);
+    if (xyz.status !== 'converted') return { status: 'rejected', issues: xyz.issues };
+    const result = xyzToLab(xyz.color);
+    return result.status === 'converted'
+      ? converted(result.color, SRGB_XYZ_LAB_TRANSFORM)
+      : { status: 'rejected', issues: result.issues };
+  }
+  if (source.space === 'lab' && target === 'rgb') {
+    const xyz = labToXyz(source);
+    if (xyz.status !== 'converted') return { status: 'rejected', issues: xyz.issues };
+    const result = xyzToRgb(xyz.color);
+    if (result.status === 'out-of-gamut') {
+      return {
+        status: 'out-of-gamut',
+        extended: result.extended,
+        transform: LAB_XYZ_SRGB_TRANSFORM,
+        issues: result.issues,
+      };
+    }
+    return result.status === 'converted'
+      ? converted(result.color, LAB_XYZ_SRGB_TRANSFORM)
+      : { status: 'rejected', issues: result.issues };
+  }
+  if (source.space === 'rgb' && target === 'lch') {
+    const xyz = rgbToXyz(source);
+    if (xyz.status !== 'converted') return { status: 'rejected', issues: xyz.issues };
+    const lab = xyzToLab(xyz.color);
+    if (lab.status !== 'converted') return { status: 'rejected', issues: lab.issues };
+    const result = labToLch(lab.color);
+    return result.status === 'converted'
+      ? converted(result.color, SRGB_XYZ_LAB_LCH_TRANSFORM)
+      : { status: 'rejected', issues: result.issues };
+  }
+  if (source.space === 'lch' && target === 'rgb') {
+    const lab = lchToLab(source);
+    if (lab.status !== 'converted') return { status: 'rejected', issues: lab.issues };
+    const xyz = labToXyz(lab.color);
+    if (xyz.status !== 'converted') return { status: 'rejected', issues: xyz.issues };
+    const result = xyzToRgb(xyz.color);
+    if (result.status === 'out-of-gamut') {
+      return {
+        status: 'out-of-gamut',
+        extended: result.extended,
+        transform: LCH_LAB_XYZ_SRGB_TRANSFORM,
+        issues: result.issues,
+      };
+    }
+    return result.status === 'converted'
+      ? converted(result.color, LCH_LAB_XYZ_SRGB_TRANSFORM)
+      : { status: 'rejected', issues: result.issues };
+  }
+  if (source.space === 'lch' && target === 'hsb') {
+    const result = lchToHsb(source);
+    if (result.status === 'out-of-gamut') {
+      return {
+        status: 'out-of-gamut',
+        extended: result.extended,
+        transform: LCH_LAB_XYZ_SRGB_HSB_TRANSFORM,
+        issues: result.issues,
+      };
+    }
+    return result.status === 'converted'
+      ? converted(result.color, LCH_LAB_XYZ_SRGB_HSB_TRANSFORM)
+      : { status: 'rejected', issues: result.issues };
+  }
+  if (source.space === 'hsb' && target === 'lch') {
+    const rgb = hsbToRgb(source);
+    if (rgb.status !== 'converted') return { status: 'rejected', issues: rgb.issues };
+    const xyz = rgbToXyz(rgb.color);
+    if (xyz.status !== 'converted') return { status: 'rejected', issues: xyz.issues };
+    const lab = xyzToLab(xyz.color);
+    if (lab.status !== 'converted') return { status: 'rejected', issues: lab.issues };
+    const result = labToLch(lab.color);
+    return result.status === 'converted'
+      ? converted(result.color, HSB_SRGB_XYZ_LAB_LCH_TRANSFORM)
+      : { status: 'rejected', issues: result.issues };
+  }
+  if (source.space === 'xyz' && target === 'hsb') {
+    const rgb = xyzToRgb(source);
+    if (rgb.status === 'out-of-gamut') {
+      return {
+        status: 'out-of-gamut',
+        extended: rgb.extended,
+        transform: XYZ_SRGB_HSB_TRANSFORM,
+        issues: rgb.issues,
+      };
+    }
+    if (rgb.status !== 'converted') return { status: 'rejected', issues: rgb.issues };
+    const result = rgbToHsb(rgb.color);
+    return result.status === 'converted'
+      ? converted(result.color, XYZ_SRGB_HSB_TRANSFORM)
+      : { status: 'rejected', issues: result.issues };
+  }
+  if (source.space === 'hsb' && target === 'xyz') {
+    const rgb = hsbToRgb(source);
+    if (rgb.status !== 'converted') return { status: 'rejected', issues: rgb.issues };
+    const result = rgbToXyz(rgb.color);
+    return result.status === 'converted'
+      ? converted(result.color, HSB_SRGB_XYZ_TRANSFORM)
+      : { status: 'rejected', issues: result.issues };
+  }
+
   return rejected(
     createIssue('color.unsupported_target', 'Unsupported conversion pair.', {
       offendingValue: { source: source.space, target },
-      expected: 'identity, rgb -> cmyk or cmyk -> rgb',
+      expected: 'identity, device rgb<->cmyk, and the declared sRGB/D65 and HSB paths',
       parameter: 'target',
     }),
   );
