@@ -20,6 +20,19 @@ Hard rules enforced by tests, not by goodwill:
 - Run `gga run` as the mandatory quality gate before committing. Never disable, skip or
   bypass the pre-commit hook.
 
+## Library documentation (Context7)
+
+Any question about a library, framework, SDK, API, CLI or cloud service uses Context7 before it
+is answered, including Adobe Photoshop UXP and the Photoshop DOM:
+
+1. `resolve-library-id` first, unless the user already supplied an `/org/project` id.
+2. `query-docs` with one concept per call, then answer from what it returns.
+
+Never answer an API shape, method signature, version behaviour or deprecation question from
+training data. If Context7 has no coverage, say so explicitly and fall back to the vendor's
+primary documentation. Do not use Context7 for refactoring, debugging this project's logic or
+general programming concepts.
+
 ## Commit budget
 
 - Keep each commit within 400 authored changed lines (additions plus deletions), counting

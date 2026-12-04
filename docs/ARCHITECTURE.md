@@ -150,9 +150,10 @@ plugin.
 
 ## 6. Engines and modules
 
-`src/engines/` holds the pure image-processing kernels. `halftone/` is implemented at contract
-level (geometry, separation, tonal chain, snapshot, preview types); `color/` is implemented at
-engine level (device RGB/CMYK conversion, ink coverage, declared ink limits and TAC, and
+`src/engines/` holds the pure image-processing kernels. `halftone/` is implemented as a pure
+engine — input gate, separation, tonal chain, geometry, per-cell screening and a sealed snapshot —
+and produces one raster per ink channel; it is not wired to document pixels yet. `color/` is
+implemented at engine level (device RGB/CMYK conversion, ink coverage, declared ink limits and TAC, and
 straight-edge trapping math — no ICC, no pixel work; see `src/engines/color/README.md` and
 `docs/adr/0014`); `morphology/` is implemented at engine level (discrete cell erosion, dilation,
 morphological-gradient outline and stroke expansion over coverage planes — no continuous
@@ -185,3 +186,118 @@ Inlining the stylesheet removes any dependency on `<link>` resolution inside the
 runtime.
 
 `dist/` is the folder you add to UXP Developer Tool.
+
+---
+
+## 8. Photoshop-native first
+
+The architectural rule is recorded in `docs/adr/0016-photoshop-native-first-architecture.md`:
+**Photoshop owns the document, the engine owns the screen.** For each responsibility, a documented
+Photoshop operation owns it when one exists and is verified; the pure engine exists only where
+Photoshop has no equivalent or where reproducibility requires one.
+
+### Responsibility split
+
+| Responsibility                                     | Owner                  | Evidence                                                                                                   | State                             |
+| -------------------------------------------------- | ---------------------- | ---------------------------------------------------------------------------------------------------------- | --------------------------------- |
+| Read the composite raster                          | Photoshop Imaging      | `getPixels` (composite when `layerID` is omitted), documented; declared in `host.d.ts`                     | documented · never called         |
+| Write a raster into a pixel layer                  | Photoshop Imaging      | `putPixels` (requires `layerID`, a pixel layer), documented                                                | documented · never called         |
+| Create the output document                         | Photoshop DOM          | `app.createDocument`, documented; detected                                                                 | documented · never called         |
+| Convert the document to CMYK                       | Photoshop DOM          | `Document.changeMode(ChangeMode.CMYK)`, documented                                                         | documented · not verified         |
+| Hold a spot or alpha channel                       | Photoshop DOM          | `Channels.add()`, `Channel.kind = SPOTCOLOR`, `Channel.merge()`                                            | documented surface · not verified |
+| Write coverage into a channel                      | — (no documented path) | `putPixels` needs a layer; `Channel.merge()` merges, it does not write coverage; no `batchPlay` descriptor | **pending validation**            |
+| Candidate channel route                            | Photoshop DOM          | `Document.calculations({result: NEWCHANNEL})`, then `Channel.kind = SPOTCOLOR`                             | documented · **unmeasured**       |
+| Grayscale intermediate store                       | Photoshop Imaging      | `putLayerMask` (single-component grayscale, `kind: "user"`)                                                | documented · never called         |
+| Native whole-document halftone screen              | Photoshop DOM          | `changeMode(BITMAP, BitmapConversionOptions)`                                                              | documented · not verified         |
+| Per-channel AM screening (frequency, angle, shape) | `src/engines/halftone` | engine README; ADR-0002/0003/0009                                                                          | implemented · host-free           |
+| TRC and reproduction limits per channel            | `src/engines/halftone` | ADR-0004/0010                                                                                              | implemented · host-free           |
+| Canonical, hash-pinned result snapshot             | `src/engines/halftone` | ADR-0008; `snapshot.ts` / `canonical.ts`                                                                   | implemented · host-free           |
+| Device RGB↔CMYK algebra and ink limits             | `src/engines/color`    | ADR-0014                                                                                                   | implemented · no ICC, no pixels   |
+| Materialisation port (raster → native object)      | `src/adapters`         | ADR-0017; not written                                                                                      | **not implemented**               |
+| Document, layer and mode read-out                  | `src/adapters`         | `src/adapters/photoshop/`                                                                                  | implemented · verified on 26.4.1  |
+| Modal mutation scope                               | Photoshop core         | `executeAsModal`, requires `apiVersion: 2`                                                                 | detected · never called           |
+| Actions the DOM does not expose                    | Photoshop `action`     | `batchPlay`, documented                                                                                    | documented · absent from the code |
+| Preview compositing and export encoding            | Photoshop              | `encodeImageData`, `createImageDataFromBuffer`                                                             | documented · absent from the code |
+
+### 8.1 Data flow
+
+The direction of dependency is fixed and matches §1. A later stage never reaches back:
+
+```
+Photoshop document
+  └─ src/adapters/photoshop        read composite, detect capabilities, execute as modal
+       └─ src/modules/<feature>    product rules: profile, validation, orchestration
+            └─ src/engines/…      pure kernels: halftone, color, morphology, graphics
+       └─ src/adapters/photoshop  materialisation port: raster → native object
+            └─ Photoshop document
+```
+
+The materialisation port is an adapter concern, not an engine one. The engine returns planes and a
+snapshot; it never learns what a layer or a channel is.
+
+### 8.2 Production flow (target, not implemented)
+
+| #   | Step                       | Owner     | API                                                                      | Output                      | Blocker                       |
+| --- | -------------------------- | --------- | ------------------------------------------------------------------------ | --------------------------- | ----------------------------- |
+| 1   | Open artwork               | operator  | —                                                                        | an active document          | —                             |
+| 2   | Inspect the document       | adapters  | `Document.mode`, `.width`, `.height`, `.resolution`, `.colorProfileName` | validated document facts    | profile read unmeasured       |
+| 3   | Read the composite         | adapters  | `imaging.getPixels` (composite, alpha resolved)                          | a normalised input plane    | alpha convention pending (T5) |
+| 4   | Validate the input gate    | modules   | `halftone` input gate                                                    | accepted or typed rejection | —                             |
+| 5   | Separate into ink channels | engine    | `separation`                                                             | one plane per tone channel  | —                             |
+| 6   | Screen each channel        | engine    | tonal chain + geometry + screening                                       | one raster per channel      | —                             |
+| 7   | Seal the snapshot          | engine    | `snapshot` / `canonical`                                                 | hash-pinned result record   | —                             |
+| 8   | Materialise each raster    | adapters  | `createPixelLayer` + `putPixels`                                         | one pixel layer per ink     | no channel write (T11)        |
+| 9   | Inspect separations        | operator  | Photoshop UI                                                             | visual acceptance           | depends on step 8             |
+| 10  | Export for production      | Photoshop | `Document.saveAs` / native export                                        | production file             | round-trip unmeasured (T15)   |
+
+**Acceptance criteria** for declaring the flow working — all must be observed on a host:
+
+1. Each ink produces an independent result; no two inks share a buffer or a layer.
+2. Coverage values are preserved: read-back hashes equal the engine raster hashes at source depth.
+3. Canvas dimensions match `computeCanvas`, including the rounding rule and the supplied DPI.
+4. Screening parameters in the snapshot match the profile that produced them.
+5. The original document is unmodified; temporary objects are removed.
+6. The output saves, reopens, and preserves channels, names, colours and pixel values.
+7. Re-running the same request reproduces the same snapshot hash and the same rasters.
+
+A criterion with no host evidence is **open**, not "probably fine".
+
+### 8.3 Materialisation port
+
+ADR-0017 fixes the policy. Four representations exist and are not interchangeable: an engine
+raster, a pixel layer, an alpha channel and a spot channel. In order of documented confidence:
+
+| Route                     | Documented chain                                                                          | Use                             | Evidence               |
+| ------------------------- | ----------------------------------------------------------------------------------------- | ------------------------------- | ---------------------- |
+| Pixel layer               | `createLayer` (22.5) or `createPixelLayer` → `putPixels` (`layerID`)                      | v1 materialisation target       | Adobe · unmeasured     |
+| Layer mask (intermediate) | `createPixelLayer` → `putLayerMask` (grayscale, `kind: "user"`)                           | temporary store only            | Adobe · unmeasured     |
+| Channel via calculations  | temporary pixel layer → `calculations({result: NEWCHANNEL})` → `Channel.kind = SPOTCOLOR` | candidate, needs measurement    | Adobe · **unmeasured** |
+| Channel via `batchPlay`   | authored descriptor, none in the repository                                               | legacy fallback only            | **no evidence**        |
+| Selection round trip      | `Selection.load` uses layer **transparency**, not luminance                               | rejected as a coverage transfer | documented · rejected  |
+
+A spot channel's `color`, `name`, `opacity` and `kind` are writable, but no documented DOM call
+writes pixels into a channel. That is the open implementation blocker, not a documentation gap.
+
+### 8.4 Why native Bitmap mode is not the screening authority
+
+`Document.changeMode(ChangeMode.BITMAP, BitmapConversionOptions)` documents one `method`,
+`frequency`, `angle`, `shape` and `resolution` for the whole document. A production profile
+assigns those parameters **per ink channel**, applies a per-channel TRC and reproduction limits,
+and emits one raster per channel plus a snapshot. The native call has neither per-channel
+parameters nor a snapshot, so it is a comparison target and a fallback, never the source of truth.
+The engine's `round`, `elliptical` and `square` shapes map to `ROUND`, `ELLIPSE` and `SQUARE`;
+`CROSS`, `DIAMOND` and `LINE` are native-only and outside the engine's v1 model.
+
+Adobe also documents that a colour image must be changed to `GRAYSCALE` before it can be changed to
+`BITMAP`. The native screen is therefore a destructive, two-step, whole-document operation. It
+cannot be applied per ink channel without destroying the colour document that the separation needs.
+
+### Boundary rules
+
+- The engine still imports no host module; every native call stays inside `src/adapters/`, pinned
+  by `tests/compatibility/architecture-boundary.test.ts`.
+- Native members are feature-detected, never inferred from a host version. A missing member is
+  reported unavailable with its reason.
+- No descriptor is invented. `batchPlay` is a documented capability, not implemented code; a
+  channel-write descriptor must be written and measured before that path is claimed.
+- The legacy range (22.0–24.3) is out of scope for every native claim in this section.
