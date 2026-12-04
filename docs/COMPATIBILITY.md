@@ -183,3 +183,101 @@ Steps 1–7 were completed on **26.4.1** with the modern build (see §3). Step 7
 done by pasting JSON, not through the picker.
 
 Record the Photoshop version used and the observed result in `docs/ROADMAP.md`.
+
+---
+
+## 7. Native Photoshop capabilities (documented, not verified)
+
+RipperFastCustom is **Photoshop-native first**
+(`docs/adr/0016-photoshop-native-first-architecture.md`): a documented Photoshop operation owns a
+responsibility when it exists and is verified, and the pure engine keeps only what Photoshop
+cannot express. This section records what Adobe documents, what the code declares, and what has
+actually been measured. A row is not "available" because a Photoshop menu item exists.
+
+Evidence classes:
+
+- **Adobe** — stated in the UXP API reference this repository links to.
+- **Code** — declared or implemented in this repository.
+- **Host** — measured on Photoshop 26.4.1 (Windows, UXP 8.1.1, API 2).
+- **Pending** — no host evidence; must not be reported as working.
+
+| Capability                      | Adobe (UXP reference)                                                                                                                                                                                                                                                                     | Repository state                                                                                      | Evidence                   |
+| ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- | -------------------------- |
+| Composite pixel read            | `imaging.getPixels`; `layerID` omitted reads the composite; `applyAlpha` mattes RGBA on white; `colorSpace` RGB/Gray/Lab; `componentSize` −1/8/16/32; returned `sourceBounds` is trimmed to the pixel-bearing region                                                                      | `getPixels` declared in `src/types/host.d.ts`; required by `HALFTONE_FLOW_REQUIREMENTS`; never called | Adobe · Code · **Pending** |
+| Pixel write into a layer        | `imaging.putPixels` (`layerID` required, must be a pixel layer; `replace` defaults true; `targetBounds` only `left`/`top`)                                                                                                                                                                | `putPixels` declared and required; never called                                                       | Adobe · Code · **Pending** |
+| Image-data construction         | `createImageDataFromBuffer` (buffer length = width × height × components), `encodeImageData`; `PhotoshopImageData.components` / `hasAlpha` / `pixelFormat` / `dispose()`                                                                                                                  | Absent from `CAPABILITY_IDS` and `host.d.ts`                                                          | Adobe · **Pending**        |
+| Output document creation        | `app.createDocument({width, height, resolution, mode, depth, name, fill, profile})`                                                                                                                                                                                                       | Detected as `photoshop.app.createDocument`; never called                                              | Adobe · Code · **Pending** |
+| Colour-mode conversion to CMYK  | `async Document.changeMode(mode, options?)`; `Document.mode` is read-only, "to change it, use `Document.changeMode`"                                                                                                                                                                      | Not declared; no adapter method                                                                       | Adobe · **Pending**        |
+| Native Bitmap halftone screen   | `changeMode(ChangeMode.BITMAP, BitmapConversionOptions)` — `method` (incl. `HALFTONESCREEN`), `frequency` 1.0–999.99, `angle` −180…180, `shape` (CROSS · DIAMOND · ELLIPSE · LINE · ROUND · SQUARE), `resolution`; options min 23.0                                                       | Not declared; `document.mode` is only read                                                            | Adobe · **Pending**        |
+| Spot / alpha channel container  | `Document.channels`; `Channels.add()` ("a new alpha channel"); `Channel.kind` writable with `ChannelType.SPOTCOLOR`; `Channel.color`, `name`, `opacity`, `visible`; `Channel.remove()`, `Channel.merge()` (for `SPOTCOLOR`); `Channels.getByName`; `Document.compositeChannels`; min 23.0 | Not declared; no channel capability id                                                                | Adobe · **Pending**        |
+| Channel pixel coverage          | No documented Imaging path: `putPixels` needs a `layerID`; `Channel.merge()` merges a spot channel into the composite, it does not write coverage                                                                                                                                         | No descriptor written; `batchPlay` absent from `src/`                                                 | **Pending by design**      |
+| Pixel layer creation            | `Document.createPixelLayer(options?)` and `Document.createLayer(kind?, options?)`; `PixelLayerCreateOptions` min 22.5; returns a `Layer`                                                                                                                                                  | Not declared; no layer capability id                                                                  | Adobe · **Pending**        |
+| Grayscale mask write            | `imaging.putLayerMask` — `kind: "user"` only, image data must be single-component grayscale                                                                                                                                                                                               | Absent from `CAPABILITY_IDS` and `host.d.ts`                                                          | Adobe · **Pending**        |
+| Selection transfer              | `Selection.load(from, mode?, invert?)` uses layer **transparency**, not luminance, so it cannot carry a coverage ramp; `Selection.save` / `saveTo(alphaChannel)` write a selection into an alpha channel; min 25.0                                                                        | Not declared; no selection capability id                                                              | Adobe · **Pending**        |
+| Calculations / Apply Image      | `Document.calculations(CalculationsOptions)` with `result: NEWCHANNEL` / `NEWDOCUMENT` / `SELECTION`; `Layer.applyImage(ApplyImageOptions)`; min 24.5                                                                                                                                     | Not declared                                                                                          | Adobe · **Pending**        |
+| Active channel selection        | `Document.activeChannels` has a setter; `Document.componentChannels` min 24.5; `compositeChannels` deprecated                                                                                                                                                                             | Not declared; `document.mode` is only read                                                            | Adobe · **Pending**        |
+| Document colour profile         | `Document.colorProfileName` / `colorProfileType`, read/write, min 23.0                                                                                                                                                                                                                    | Not declared                                                                                          | Adobe · **Pending**        |
+| Modal mutation                  | `core.executeAsModal`, requires `apiVersion: 2`                                                                                                                                                                                                                                           | Detected; never called                                                                                | Adobe · Code · **Pending** |
+| Actions the DOM does not expose | `action.batchPlay(descriptors, options)`                                                                                                                                                                                                                                                  | Absent from `src/`; no descriptor exists                                                              | Adobe · **Pending**        |
+
+### Why native Bitmap mode does not replace the engine
+
+Adobe documents `BitmapConversionOptions` with one `method`, `frequency`, `angle`, `shape` and
+`resolution` for the whole document. A production profile assigns frequency, angle, TRC and
+reproduction limits **per ink channel**, and the engine emits one raster per channel plus a
+snapshot. The native call has no documented per-channel parameters and records no snapshot, so it
+is a comparison target and fallback only (`docs/adr/0016`).
+
+### Pending validation — before any native path is claimed
+
+1. `getPixels` on an RGB, a grayscale, a 16-bit and a CMYK document, with and without `applyAlpha`,
+   and with `componentSize: -1`. Confirm the returned `components`, `hasAlpha`, and that
+   `sourceBounds` is trimmed to the pixel-bearing region rather than to the requested rectangle.
+2. `putPixels` into a freshly created pixel layer, and the fate of `PhotoshopImageData` after
+   `dispose()`.
+3. Whether setting `Channel.kind = ChannelType.SPOTCOLOR` on a channel from `Channels.add()`
+   produces a functional spot channel, and whether its ink colour survives a save/reopen.
+4. Whether any supported route writes pixel coverage into a channel. `Channel.merge()` is
+   documented for `SPOTCOLOR` but merges the channel into the composite; it is not a coverage
+   write. `batchPlay` descriptors are **not written**; this item stays open until a descriptor is
+   authored and measured.
+5. `changeMode(ChangeMode.BITMAP, {method: HALFTONESCREEN, …})` on a real document: whether it is
+   destructive, how it interacts with 16-bit data and the colour profile, and how its output
+   compares with the engine's raster for the same frequency, angle and shape.
+6. `Document.colorProfileName` read/write against a custom profile.
+7. `executeAsModal` on the modern build for a real document mutation — still unexercised even
+   though the member is detected.
+8. The legacy build on 22.0–24.3 — still deferred; nothing above is claimed for that range.
+
+### Version gates
+
+Minimum version is the Photoshop release that introduced the member, as recorded by Adobe. A
+member below the gate is not "unreliable"; it does not exist.
+
+| Member                                                         | Minimum     | Consequence for the legacy build (22.0–24.3) |
+| -------------------------------------------------------------- | ----------- | -------------------------------------------- |
+| `Document.createLayer` + `PixelLayerCreateOptions`             | 22.5        | available in principle; unmeasured           |
+| `Document.createPixelLayer` (helper)                           | not stated  | treat as unavailable until measured          |
+| `ChangeMode` (including `BITMAP`, `CMYK`, `GRAYSCALE`)         | 22.5        | available in principle; unmeasured           |
+| `ChannelType` (`SPOTCOLOR`, …)                                 | 22.5        | available in principle; unmeasured           |
+| `core.executeAsModal` (requires `apiVersion: 2`)               | 22.5        | **unavailable** — the legacy build is API 1  |
+| `Channel` properties (`kind`, `color`, `name`, `opacity`)      | 23.0        | available in principle; unmeasured           |
+| `Channels.add()` / `removeAll()`                               | 23.0        | available in principle; unmeasured           |
+| `BitmapConversionOptions` (`HALFTONESCREEN`, frequency, angle) | 23.0        | available in principle; unmeasured           |
+| Imaging `getPixels` / `putPixels`                              | 24.2 / 24.4 | **partial** — depends on the exact build     |
+| `Document.calculations` / `Layer.applyImage`                   | 24.5        | **unavailable**                              |
+| `Document.componentChannels`                                   | 24.5        | **unavailable**                              |
+| `Selection.load` / `save` / `saveTo` / `selectAll`             | 25.0        | **unavailable**                              |
+
+**Degradation policy.** A capability below its gate is reported as unavailable with its exact
+reason, never emulated silently. The product has three honest outcomes, in this order:
+
+1. **Equivalent engine path** — only when the pure engine produces the same production result and
+   the user is told which path ran.
+2. **Disabled operation with a stated reason** — the UI shows why, and does not offer the action.
+3. **Explicit compatibility warning** — the user may proceed only if the alternative is a
+   documented engine path, not a lossy approximation.
+
+Silently substituting a different screening result is forbidden. A legacy host cannot use the
+`calculations` (24.5) or selection (25.0) routes, and `executeAsModal` is unavailable to the API 1
+build, so the native mutation flow is a modern-build flow by construction.

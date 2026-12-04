@@ -52,6 +52,7 @@ export {
   type SurfaceReadResult,
   type SurfaceTarget,
 } from './adapters/surface';
+export * from './stages';
 export { convertColor, validateColorValue } from './conversion';
 export { computeInkCoverage } from './coverage';
 export { evaluateInkLimits } from './limits';
