@@ -106,8 +106,9 @@ Each engine lands with its own tests; none may import Photoshop.
 | `export`     | Format writers, DPI metadata, naming conventions      | —            |
 
 `color` and `morphology` are implemented at engine level (see the _Now_ sections above);
-`halftone` is implemented at contract level with no raster kernel; `graphics` and `export` are
-still boundary READMEs with no kernels.
+`halftone` is implemented as a pure engine — input gate, separation, tonal chain, geometry,
+per-cell screening and a sealed snapshot — and is not wired to document pixels; `graphics` and
+`export` are still boundary READMEs with no kernels.
 
 ---
 
@@ -129,6 +130,37 @@ Rules for every module:
    an unavailable state instead of failing.
 3. The module ships with its unit tests before its UI.
 4. Unimplemented sections keep rendering the explicit **pending** screen until then.
+
+---
+
+## Then — Photoshop-native first (proposed, not started)
+
+The decision is recorded in `docs/adr/0016-photoshop-native-first-architecture.md`, the
+materialisation policy in `docs/adr/0017-separation-materialisation-and-alpha-policy.md`, and the
+responsibility split in `docs/ARCHITECTURE.md` §8. **No native path below is implemented or
+measured on a host yet.** The capability matrix is in `docs/COMPATIBILITY.md` §7–§8, and the
+measurement protocol in `docs/compatibility-uxp.md` §8.
+
+- [ ] Resolve coverage-to-channel writing. No documented DOM call writes pixels into a channel;
+      the candidate is `calculations({result: NEWCHANNEL})` + `Channel.kind = SPOTCOLOR` (24.5)
+- [ ] Resolve alpha and `sourceBounds`: decide the matte convention, reconcile trimmed bounds, and
+      define the typed rejection for an uninterpretable layout
+- [ ] Validate composite pixel reading: RGB/Gray, 8/16-bit, with and without `applyAlpha`
+- [ ] Validate pixel-layer creation and coverage writing: `createPixelLayer` + `putPixels`
+- [ ] Validate the channel transfer route end to end, including tonal fidelity and `Channel.kind`
+- [ ] Validate spot-channel creation: `Channels.add()` + `kind = SPOTCOLOR` + `color` / `name` /
+      `opacity`, and survival across save and reopen
+- [ ] Compare the engine raster with native `HALFTONESCREEN` for the same frequency, angle and
+      shape. Engine `round` / `elliptical` / `square` map to `ROUND` / `ELLIPSE` / `SQUARE`;
+      `CROSS` / `DIAMOND` / `LINE` are native-only
+- [ ] Validate legacy compatibility 22.0–24.3 — as a separate flow, or as explicitly unavailable
+- [ ] Validate the complete end-to-end flow against the acceptance criteria in
+      `docs/ARCHITECTURE.md` §8.2 and `docs/halftone-studio.md` §11
+- [ ] Authorise implementation only after the items above carry host evidence
+
+Rule: a native capability is claimed only after a host measurement. A Photoshop menu item is not
+a UXP capability, and a documented member is not a verified one. No task above is marked done
+without an evidence record.
 
 ---
 
