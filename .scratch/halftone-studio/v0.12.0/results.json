@@ -1,0 +1,190 @@
+{
+  "audit": "v0.12.0",
+  "date": "2026-12-03",
+  "scope": "design specification only; no source, test, ADR or document modification; no commits",
+  "repository": {
+    "name": "RipperFastCustom",
+    "branch": "master",
+    "head": "ae4a3e57e9c53b630f2eca62521918aeb64d4293",
+    "staged": false,
+    "stash": ["stash@{0}: On master: compat-final"],
+    "worktrees": ["/root/RipperFastCustom"],
+    "protected_wip_hashes": {
+      "src/engines/graphics/contracts/issue.ts": "e5087c9a",
+      "src/engines/graphics/contracts/mask.ts": "d39637ff",
+      "src/engines/graphics/contracts/rect.ts": "066358ed",
+      "src/engines/graphics/contracts/surface.ts": "ace7303a",
+      ".scratch/graphics-engine/issues/19-graphics-engine-v1.md": "a1de6b02"
+    },
+    "modified_documents": [
+      "AGENTS.md",
+      "GLOSSARY.md",
+      "README.md",
+      "docs/ARCHITECTURE.md",
+      "docs/COMPATIBILITY.md",
+      "docs/PERFORMANCE.md",
+      "docs/ROADMAP.md",
+      "docs/compatibility-uxp.md",
+      "docs/halftone-studio.md"
+    ],
+    "untracked_adrs": [
+      "docs/adr/0016-photoshop-native-first-architecture.md",
+      "docs/adr/0017-separation-materialisation-and-alpha-policy.md"
+    ],
+    "mutations_by_this_audit": "only new files under .scratch/halftone-studio/v0.12.0/"
+  },
+  "method": {
+    "skill": "grill-with-docs",
+    "installed_at": "/root/.agents/skills/grill-with-docs/SKILL.md",
+    "registry_present": false,
+    "frontmatter_disable_model_invocation": true,
+    "invocation": "read from disk; dependencies grilling and domain-modeling loaded via skill tool",
+    "rounds": 2,
+    "questions_asked": 14,
+    "questions_answered": 14
+  },
+  "documents": [
+    { "id": "PRODUCT-VISION.md", "kind": "vision", "sections": 8, "decisions": ["D1", "D2", "D3", "D4", "D5"] },
+    { "id": "GRILL-WITH-DOCS-DECISIONS.md", "kind": "decision-record", "decisions": ["D1", "D2", "D3", "D4", "D5", "D6", "D7", "D8", "D9", "D10", "D11", "D12", "D13", "D14"], "transversal": ["TC1", "TC2", "TC3", "TC4", "TC5", "TC6", "TC7"] },
+    { "id": "EXISTING-CAPABILITIES.md", "kind": "capability-map", "sections": 10, "citations": "path:line for every claim" },
+    { "id": "EIGHT-AREAS-ARCHITECTURE.md", "kind": "architecture", "areas": 8, "new_pure_engines": ["prep", "gradient", "sharpen", "pipeline"], "new_layer": "_shared" },
+    { "id": "INTEGRATION-MATRIX.md", "kind": "integration", "sections": 8 },
+    { "id": "WORKFLOW-SPECIFICATION.md", "kind": "workflow-spec", "stages": 8, "normative": true },
+    { "id": "PRESET-SCHEMA.md", "kind": "schema", "schemaVersion": 1, "validation_steps": 10 },
+    { "id": "HOST-VALIDATION-MATRIX.md", "kind": "validation-matrix", "categories": ["HF", "UXP-D", "PS-V"], "ps_verified": 0 },
+    { "id": "IMPLEMENTATION-ROADMAP.md", "kind": "roadmap", "increments": 11, "commit_budget_lines": 400, "applied": false },
+    { "id": "results.json", "kind": "machine-readable" },
+    { "id": "REPORT.md", "kind": "closing-report" }
+  ],
+  "decisions": {
+    "D1": "design turn only; present 11 documents and stop for approval",
+    "D2": "zero commits without explicit authorization",
+    "D3": "strictly additive; only .scratch/halftone-studio/v0.12.0/",
+    "D4": "ICC out of scope; sRGB declared working space; conversions mathematically correct",
+    "D5": "logical determinism with per-platform golden tests; no cross-architecture bit-exactness",
+    "D6": "resolve red architecture-boundary test by stripping comments in the test; proposal only, not executed",
+    "D7": "consolidation by strategy, not mass refactor",
+    "D8": "canonical buffer is a validated descriptor with explicit format and layout; fullRange: true on every 16-bit path",
+    "D9": "extract shared diagnostic primitives only; per-engine registries and codes stay",
+    "D10": "pipeline lives in src/engines/pipeline/, pure and host-free, dependencies injected by contract",
+    "D11": "preset is a fixed-shape object with optional stages; canonical order lives in code",
+    "D12": "preset references profile by id and fails closed; portable bundles out of scope",
+    "D13": "ATN actions are conceptual sequence and operation-order references; numeric values stay configurable",
+    "D14": "image preparation covers all twelve operations; background removal is selection + tolerance + mask + morphological cleanup"
+  },
+  "transversal_conditions": {
+    "TC1": "imaging.putPixels materialises only into pixel layers; spot channels remain separate research",
+    "TC2": "the pipeline connects existing engines into a workflow reachable from the application",
+    "TC3": "every area distinguishes host-free implementable / UXP-documented / pending real-Photoshop validation",
+    "TC4": "ICC stays out of scope",
+    "TC5": "preserve all WIP, the nine existing documents, ADRs and the stash",
+    "TC6": "no code, test or ADR modification; no commits",
+    "TC7": "exactly eleven documents inside .scratch/halftone-studio/v0.12.0/"
+  },
+  "glossary": {
+    "luminance": "Y, linear-light quantity",
+    "lightness": "L* in CIELAB",
+    "hsb_value": "max(R,G,B) component, not a luminance",
+    "channel": "one ink's separated data; never alpha",
+    "coverage": "continuous per-pixel ink demand in [0,255]; never binarised",
+    "surface": "validated rectangular raster buffer with declared format and layout",
+    "stage": "one fixed step of the pipeline, versioned independently",
+    "preset": "versioned production recipe referencing a profile by id",
+    "production_profile": "persisted ink, channel and screening definition",
+    "materialisation": "creation of pixel layers holding screened output; never a channel write",
+    "hf": "host-free: runs and is testable without Photoshop",
+    "uxp_d": "UXP documented: needs an Adobe-documented host API",
+    "ps_v": "Photoshop verified: observed working in a real Photoshop session"
+  },
+  "contradictions": [
+    {
+      "id": "C1",
+      "where": "docs/ARCHITECTURE.md:23",
+      "claim": "src/engines is 'Pure computation (no code yet)'",
+      "reality": "halftone, color and morphology are implemented and tested",
+      "severity": "high",
+      "action": "recorded, not fixed"
+    },
+    {
+      "id": "C2",
+      "where": "docs/DECISIONS.md D9",
+      "claim": "'no .ts interfaces exist yet'",
+      "reality": "contract interfaces exist in four engines",
+      "severity": "high",
+      "action": "recorded, not fixed; not marked superseded"
+    },
+    {
+      "id": "C3",
+      "where": "src/engines/README.md",
+      "claim": "'Empty contracts are not written speculatively'",
+      "reality": "untracked graphics/contracts/ contain four contract files",
+      "severity": "medium",
+      "action": "recorded, not fixed"
+    },
+    {
+      "id": "C4",
+      "where": "docs/ARCHITECTURE.md:161-162",
+      "claim": "graphics and export contain 'only a README'",
+      "reality": "graphics now contains contracts",
+      "severity": "medium",
+      "action": "recorded, not fixed"
+    },
+    {
+      "id": "C5",
+      "where": "package.json, manifest.json, manifest-legacy.json, src/constants/app.ts",
+      "claim": "version 0.1.0",
+      "reality": "docs/ROADMAP.md says v0.2.0; this track is labelled v0.12.0",
+      "severity": "medium",
+      "action": "v0.12.0 is a work-track identifier, not a package version; aligning strings is a separate increment"
+    },
+    {
+      "id": "C6",
+      "where": "src/modules/halftone-studio/profiles/model.ts:14-16, :24-31",
+      "claim": "presets 'if they ever exist'; TRC, limits, ICC, trapping excluded from schema v1",
+      "reality": "engine profile contract already declares trc, limits, separation, processAttributes",
+      "severity": "high",
+      "action": "profile schema v2 is required before TRC and limits can be persisted; v1 untouched"
+    },
+    {
+      "id": "C7",
+      "where": "src/engines/graphics/contracts/surface.ts:11",
+      "claim": "comment prose 'no document.'",
+      "reality": "architecture-boundary.test.ts:18-22 scans raw source including comments and reports a false positive",
+      "severity": "high",
+      "action": "proposed test-only fix in IMPLEMENTATION-ROADMAP.md §6; not applied"
+    },
+    {
+      "id": "C8",
+      "where": "src/ui/screens/halftone-studio/parts.ts:256-308",
+      "claim": "PreviewPanel is an explicit unavailable placeholder",
+      "reality": "resolvePreview exists in the engine with a production-acceptance gate",
+      "severity": "medium",
+      "action": "recorded; UI reachability is increment I10"
+    }
+  ],
+  "risks": [
+    { "id": "R1", "risk": "16-bit fullRange forgotten on one adapter path", "impact": "silent tonal precision halving", "likelihood": "medium", "mitigation": "single adapter helper plus a unit test asserting the flag" },
+    { "id": "R2", "risk": "prep and halftone/tonal responsibilities blur", "impact": "TRC mistaken for a look", "likelihood": "medium", "mitigation": "separate engines with separate documented domains" },
+    { "id": "R3", "risk": "graphics WIP duplicates _shared/raster", "impact": "two surface truths", "likelihood": "high", "mitigation": "alias declared on the new side; WIP never edited" },
+    { "id": "R4", "risk": "profile schema v1 cannot persist TRC or limits", "impact": "white ink and reproduction curves not saved", "likelihood": "high", "mitigation": "schema v2 increment; v1 untouched" },
+    { "id": "R5", "risk": "pipeline becomes a second engine layer", "impact": "duplicate engines", "likelihood": "low", "mitigation": "stages call engines, never reimplement" },
+    { "id": "R6", "risk": "UI control with no backing stage", "impact": "simulated capability, violates invariant 3", "likelihood": "medium", "mitigation": "capability badges read one status source" },
+    { "id": "R7", "risk": "determinism claim drifts to cross-architecture", "impact": "unverifiable promise", "likelihood": "low", "mitigation": "D5 wording in every acceptance criterion" },
+    { "id": "R8", "risk": "spot channel presented as working", "impact": "false capability claim", "likelihood": "low", "mitigation": "TC1 in UI copy and validation matrix" },
+    { "id": "R9", "risk": "ATN numeric values treated as universal", "impact": "product bound to one author's settings", "likelihood": "medium", "mitigation": "D13: sequences and order are verified, numbers stay configurable" },
+    { "id": "R10", "risk": "commit budget exceeded by one slice", "impact": "slow review and pre-commit gate", "likelihood": "medium", "mitigation": "slices listed per increment in IMPLEMENTATION-ROADMAP.md §2" }
+  ],
+  "counts": {
+    "capabilities_host_free": 34,
+    "capabilities_uxp_documented": 12,
+    "capabilities_photoshop_verified": 0,
+    "capabilities_no_documented_api": 2,
+    "new_pure_engines": 3,
+    "new_orchestration_layer": 1,
+    "new_adapter_surface": 1,
+    "new_shared_layer": 1,
+    "existing_engines_extended": 3,
+    "existing_engines_kept_unchanged": 1,
+    "existing_engines_frozen": 2
+  }
+}

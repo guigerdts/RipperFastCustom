@@ -8,7 +8,7 @@ four questions and nothing else:
 3. Does that total or a single channel exceed a declared limit?
 4. Where does a straight ink boundary move when it is trapped?
 
-## Implemented in v1
+## Implemented in v1 (unchanged baseline)
 
 | Area       | Implemented                                                               |
 | ---------- | ------------------------------------------------------------------------- |
@@ -17,19 +17,20 @@ four questions and nothing else:
 | Ink limits | Per-channel maxima, hard total (TAC), advisory total, stable diagnostics  |
 | Trapping   | Straight-edge offset by a signed distance along the outward normal        |
 
-## Explicitly not in v1
+## Out of scope (v1 and v2)
 
 These are refused or absent, never approximated silently:
 
-- **ICC colorimetry.** No profile is read, applied or claimed. Every transform
-  records `colorimetry: 'device-approximation'` and `icc: false`. The schema
-  (`ProductionProfileDocument`) has no ICC field, and this engine does not add
-  one.
+- **ICC colorimetry.** No profile is read, applied or claimed. v2 adds fixed
+  sRGB/D65 `colorimetry: 'colorimetric'` transforms, but every transform still
+  records `icc: false`. The schema (`ProductionProfileDocument`) has no ICC
+  field, and this engine does not add one.
 - **Spot ink characterization.** A spot ink holds its identity and tint. It is
   never converted to RGB or CMYK, because doing so needs a measured ink
   characterization that the domain does not model yet.
-- **Pixel work.** No rasterization, sampling, morphology or image export. The
-  engine consumes and produces numbers, not images.
+- **Pixel work beyond the adapter.** v2 adds a narrow colour⇄`RasterSurface`
+  adapter that uses the shared surface API; the engine still does no
+  rasterization, sampling, morphology or image export.
 - **Trapping geometry beyond one edge.** No polygon offsetting, joins, miter
   construction or corner handling. A caller with a path splits it into edges.
 - **Universal ink limits.** v1 ships no default values. A limit exists only when
@@ -186,8 +187,8 @@ input), `ink.*` (limits and TAC), `trap.*` (trapping geometry).
 - No input is mutated; frozen inputs are valid.
 - No premature rounding: values are carried at full precision and percentage
   fields are derived once.
-- The only documented tolerance is `1e-12` for conversion round-trips. Limit
-  comparisons are exact and strict, not tolerant.
+- Tolerances are declared per operation, never globally (see the table below).
+  Limit comparisons are exact and strict, not tolerant.
 - No property-order dependence in results: channel order follows the caller's
   input order, and limit checks iterate declared channel ids in sorted order so
   diagnostics are stable.
@@ -225,3 +226,65 @@ dynamic channel coverage, uncapped totals, empty jobs, per-channel and total
 limits below/at/above, advisory warnings, invalid declarations, trapping
 orientation, zero distance, degenerate edges, determinism, frozen-input purity,
 registry integrity, barrel exports and engine purity.
+
+## v2 additions (fixed sRGB/D65, no ICC)
+
+`COLOR_ENGINE_VERSION` is `'2'`. `identity` and `device-rgb-cmyk` keep their v1
+arithmetic; only their recorded version changes. Every new transform records
+`version: '2'`, `icc: false` and an explicit `colorimetry`.
+
+| Group               | Transform ids                                                                                                                                          | Colorimetry                                                           |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------- |
+| Transfer            | `srgb-decode`, `srgb-encode`                                                                                                                           | `colorimetric`                                                        |
+| RGB↔XYZ             | `srgb-xyz`, `xyz-srgb`                                                                                                                                 | `colorimetric`                                                        |
+| XYZ↔Lab             | `xyz-lab`, `lab-xyz`                                                                                                                                   | `colorimetric`                                                        |
+| Lab↔LCH             | `lab-lch`, `lch-lab`                                                                                                                                   | `colorimetric`                                                        |
+| RGB↔HSB             | `rgb-hsb`, `hsb-rgb`                                                                                                                                   | `device-approximation`                                                |
+| Declared composites | `srgb-xyz-lab`, `lab-xyz-srgb`, `srgb-xyz-lab-lch`, `lch-lab-xyz-srgb`, `lch-lab-xyz-srgb-hsb`, `hsb-srgb-xyz-lab-lch`, `xyz-srgb-hsb`, `hsb-srgb-xyz` | `colorimetric`, or `device-approximation` when the chain contains HSB |
+
+`convertColor` uses a static dispatch table. A composite id records its exact
+pivot chain; the dispatcher never searches for a path at runtime, never changes
+the approved maths and never converts a spot ink without ink characterization.
+Pairs outside the table are rejected.
+
+### Tolerances by operation
+
+| Tolerance | Compares                                                 | Why                                                                   | Function                                               | Test                                                    |
+| --------- | -------------------------------------------------------- | --------------------------------------------------------------------- | ------------------------------------------------------ | ------------------------------------------------------- |
+| `1e-12`   | `srgbDecode(srgbEncode(x))` and RGB↔HSB round-trips      | Analytic inverse of the published transfer/HSB formulas               | `spaces/srgb.ts`, `spaces/hsb.ts`                      | `spaces/srgb.test.ts`, `spaces/hsb.test.ts`             |
+| `2e-6`    | RGB→XYZ→RGB encoded round-trip                           | Seven-decimal matrices; measured worst case `1.703028e-6` on pure red | `RGB_XYZ_ROUND_TRIP_TOLERANCE`, `spaces/xyz.ts`        | `spaces/xyz.test.ts`                                    |
+| `1e-6`    | XYZ→RGB boundary noise vs a real gamut failure           | Separates matrix rounding at `[0,1]` from out-of-gamut values         | `GAMUT_EPSILON`, `spaces/xyz.ts`                       | `spaces/xyz.test.ts`                                    |
+| `1e-6`    | LCH chroma for achromatic hue                            | CIE LCh hue is undefined at zero chroma                               | `LCH_ACHROMATIC_THRESHOLD`, `spaces/lch.ts`            | `spaces/lch.test.ts`, `spaces/lch-hsb.test.ts`          |
+| `1e-6`    | XYZ→Lab→XYZ and Lab→LCH→Lab round-trips                  | Chained f64 arithmetic on published constants                         | `spaces/lab.ts`, `spaces/lch.ts`                       | `spaces/lab.test.ts`, `spaces/lch.test.ts`              |
+| `1e-12`   | Monochrome no-op neutrality and balance no-op parameters | Identity must be observable, not approximated                         | `NEUTRAL_TOLERANCE`/`NO_OP_TOLERANCE` in `operations/` | `operations/mono.test.ts`, `operations/balance.test.ts` |
+
+`lchToHsb` no longer uses an independent RGB-spread tolerance. It collapses only when the source LCH is achromatic under the `1e-6` LCH threshold; small but real chroma keeps its HSB saturation and hue.
+
+`srgb-decode` and `srgb-encode` are internal provenance primitives of the colorimetric transforms, not independent dispatcher branches. They are declared so a result can name the transfer step it used; `convertColor` never emits them as its top-level transform id.
+
+Out-of-gamut results use two distinct carriers: `ExtendedLinearRgb`
+(`space: 'rgb-linear-extended'`) holds LINEAR sRGB from XYZ→RGB, while
+`ExtendedRgbColor` (`space: 'rgb-extended'`) holds ENCODED device values from
+mono and balance. They are not interchangeable.
+
+The `RasterSurface` adapter requires an explicit source space, an explicit
+destination representation and a mandatory `GamutPolicy`:
+
+- `reject` produces no surface for extended carriers;
+- `clip` requires `acknowledged: true`, clamps linear values **before**
+  `srgbEncode` and clamps device values in their encoded domain;
+- `preserve-f32` allows only f32 targets: linear extended values only into
+  `rgb-linear` (never labelled sRGB), device extended values only into `srgb`.
+
+Materialization results carry the surface, `sourceSpace`, `sourceCarrier`,
+`targetSpace`, `encoding`, `policy` and provenance issues. `RasterSurface` itself
+still declares no colour space; a surface that leaves the result envelope is
+unlabelled. That limitation is documented, not fixed by changing a shared
+contract.
+
+Determinism is logical: same input, parameters and platform give the same
+result. Bit-exact equality across architectures is **not** promised.
+
+`tests/unit/color/integration.test.ts` covers the v2 chains, dispatch, version
+and transform ids, both extended carriers, materialization policies and the
+public barrel. `tests/unit/color/` also retains all v1 tests.
