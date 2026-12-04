@@ -3,11 +3,14 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import * as color from '../../../src/engines/color';
 import {
+  COLOR_ENGINE_VERSION,
   COLOR_SPACES,
   COLOR_TRANSFORM_IDS,
   ISSUE_REGISTRY,
   ISSUE_SCOPES,
   INK_KINDS,
+  SRGB_DECODE_TRANSFORM,
+  SRGB_ENCODE_TRANSFORM,
   TRAP_OPERATIONS,
   TRAP_SIDES,
   createIssue,
@@ -61,12 +64,67 @@ describe('issue registry', () => {
 });
 
 describe('public contract vocabulary', () => {
-  it('exposes the three color spaces', () => {
-    expect(COLOR_SPACES).toEqual(['rgb', 'cmyk', 'spot']);
+  it('exposes the v2 color space vocabulary', () => {
+    expect(COLOR_SPACES).toEqual(['rgb', 'cmyk', 'spot', 'xyz', 'lab', 'lch', 'hsb']);
+    expect(COLOR_SPACES).not.toContain('rgb-extended');
+    expect(COLOR_ENGINE_VERSION).toBe('2');
   });
 
-  it('exposes one device transform and an identity transform', () => {
-    expect(COLOR_TRANSFORM_IDS).toEqual(['identity', 'device-rgb-cmyk']);
+  it('exposes historical, transfer, primitive and composite transform ids', () => {
+    expect(COLOR_TRANSFORM_IDS).toEqual([
+      'identity',
+      'device-rgb-cmyk',
+      'srgb-decode',
+      'srgb-encode',
+      'srgb-xyz',
+      'xyz-srgb',
+      'xyz-lab',
+      'lab-xyz',
+      'lab-lch',
+      'lch-lab',
+      'rgb-hsb',
+      'hsb-rgb',
+      'srgb-xyz-lab',
+      'lab-xyz-srgb',
+      'srgb-xyz-lab-lch',
+      'lch-lab-xyz-srgb',
+      'lch-lab-xyz-srgb-hsb',
+      'hsb-srgb-xyz-lab-lch',
+      'xyz-srgb-hsb',
+      'hsb-srgb-xyz',
+    ]);
+    expect(SRGB_DECODE_TRANSFORM).toEqual({
+      id: 'srgb-decode',
+      version: '2',
+      colorimetry: 'colorimetric',
+      icc: false,
+    });
+    expect(SRGB_ENCODE_TRANSFORM).toEqual({
+      id: 'srgb-encode',
+      version: '2',
+      colorimetry: 'colorimetric',
+      icc: false,
+    });
+  });
+
+  it('keeps the gamut diagnostics in the color registry', () => {
+    expect(ISSUE_REGISTRY).toHaveProperty('color.gamut_exceeded', {
+      severity: 'warning',
+      scope: 'color',
+    });
+    expect(ISSUE_REGISTRY).toHaveProperty('color.gamut_policy_required', {
+      severity: 'error',
+      scope: 'color',
+    });
+    expect(ISSUE_REGISTRY).toHaveProperty('color.gamut_clipped', {
+      severity: 'warning',
+      scope: 'color',
+    });
+    expect(ISSUE_REGISTRY).toHaveProperty('color.gamut_preserved', {
+      severity: 'warning',
+      scope: 'color',
+    });
+    expect(ISSUE_REGISTRY).not.toHaveProperty('color.tristimulus_negative');
   });
 
   it('exposes ink kinds, trap operations and trap sides', () => {
